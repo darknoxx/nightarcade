@@ -261,7 +261,7 @@ impl NightSky {
     pub fn draw(&self, t: f32) {
         for st in &self.stars {
             let tw = 0.5 + 0.5 * (t * st.speed + st.phase).sin();
-            let a = st.color.a * (0.45 + 0.55 * tw);
+            let a = st.color.a * (0.25 + 0.75 * tw);
             draw_rectangle(
                 st.pos.x,
                 st.pos.y,
