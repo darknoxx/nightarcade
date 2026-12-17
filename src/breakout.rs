@@ -10,12 +10,14 @@ const BOARD: f32 = 640.0;
 
 const PADDLE_W: f32 = 96.0;
 const PADDLE_H: f32 = 12.0;
-const PADDLE_SPEED: f32 = 520.0;
+const PADDLE_SPEED: f32 = 560.0; // mitgewachsen zur schnelleren Ball-Kurve
 const PADDLE_Y: f32 = HUD_H + BOARD - 46.0;
 
 const BALL_R: f32 = 7.0;
-const BALL_SPEED_BASE: f32 = 330.0;
-const BALL_SPEED_MAX: f32 = 560.0;
+// Level 1 startet schon mit der alten Level-3-Geschwindigkeit (410),
+// damit die ersten Runden nicht zu schleppend sind.
+const BALL_SPEED_BASE: f32 = 410.0;
+const BALL_SPEED_MAX: f32 = 640.0;
 const BALL_SPEED_PER_LEVEL: f32 = 40.0;
 
 const BRICK_COLS: i32 = 10;
