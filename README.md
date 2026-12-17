@@ -18,7 +18,7 @@ Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte e
 | --- | --- |
 | **Sizzle** | Der Snake-Klassiker: Neon-Schlange auf 20×20-Feld, wird schneller mit jedem Futterstück, Highscore bleibt über Runden hinweg erhalten. Steuerung: Pfeiltasten/WASD, `P` Pause, `R`/`Enter`/`Leertaste` Neustart. |
 | **Smash** | Der Breakout-Klassiker: 10×6 Neon-Steine, 3 Leben, Ball wird mit jeder Level schneller. Stein-Treffer = Partikel-Burst + Screenshake, Reflektionswinkel hängt von der Trefferposition auf dem Paddle ab. Steuerung: Pfeiltasten/`A`/`D` Paddle, `Leertaste` Ball abschießen, `P` Pause, `R`/`Enter` Neustart. |
-| **Ultra-Nova** | Top-Down Shoot-Em-Up: Neon-Schiff folgt dem Mauszeiger (360°-Kontrolle) und feuert automatisch auf den nächsten Gegner. Jäger + schnellere Darter spawnen in immer dichter werdenen Wellen an den Rändern und jagen dich. 3 Leben mit Unverwundbarkeit nach Treffer. Steuerung: Maus zum Bewegen, `P` Pause, `R`/`Enter` Neustart. |
+| **Ultra-Nova** | Twin-Stick Shoot-Em-Up: Neon-Schiff wird mit WASD/Pfeilen bewegt (8-Wege), die Maus ist das Zielretikel — Auto-Feuer schießt auf den Cursor. Jäger + schnellere Darter spawnen in immer dichter werdenden Wellen an den Rändern und jagen dich. 3 Leben mit Unverwundbarkeit nach Treffer. Steuerung: WASD/Pfeile + Maus, `P` Pause, `R`/`Enter` Neustart. |
 
 ## Features
 

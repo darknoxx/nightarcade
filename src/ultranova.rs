@@ -1,9 +1,9 @@
 //! ULTRA-NOVA — Top-Down Shoot-Em-Up, drittes Spiel der NightArcade.
 //!
-//! Steuerung per Maus: das Schiff folgt dem Mauszeiger (volle 360-Grad-Kontrolle,
-//! keine krummen Tastatur-Diagonalen). Es feuert automatisch auf den nächsten
-//! Gegner (Auto-Aim). Gegner (Jäger + schnellere Darter) spawnen an den Rändern
-//! und jagen dich in immer dichter werdenden Wellen.
+//! Twin-Stick-Steuerung: WASD/Pfeile bewegen das Schiff (8-Wege), die Maus
+//! ist das Zielretikel — es feuert automatisch auf den Cursor. Gegner (Jäger +
+//! schnellere Darter) spawnen an den Rändern und jagen dich in immer dichter
+//! werdenden Wellen.
 
 use crate::audio::Sounds;
 use crate::retro::{GOLD, MAGENTA};
@@ -15,6 +15,7 @@ const ARENA_TOP: f32 = HUD_H;
 const ARENA_H: f32 = WINDOW_H - HUD_H; // 640 — Spielfeld ist 640 x 640
 
 const PLAYER_R: f32 = 12.0;
+const PLAYER_SPEED: f32 = 260.0;
 const FIRE_INTERVAL: f32 = 0.18;
 const BULLET_SPEED: f32 = 500.0;
 const BULLET_R: f32 = 4.0;
@@ -144,18 +145,6 @@ impl UltraNova {
         self.spawn_timer = 0.6;
     }
 
-    /// Position des nächstgelegenen Gegners — Ziel für den Auto-Aim.
-    fn nearest_enemy_pos(&self) -> Option<Vec2> {
-        let mut best: Option<(f32, Vec2)> = None;
-        for e in &self.enemies {
-            let d = (e.pos - self.player_pos).length_squared();
-            if best.map_or(true, |(bd, _)| d < bd) {
-                best = Some((d, e.pos));
-            }
-        }
-        best.map(|(_, p)| p)
-    }
-
     pub fn update(
         &mut self,
         dt: f32,
@@ -200,24 +189,31 @@ impl UltraNova {
     }
 
     fn step(&mut self, dt: f32, sounds: &Sounds) {
-        // Bewegung: Schiff folgt dem Mauszeiger — volle 360-Grad-Kontrolle,
-        // keine krummen Tastatur-Diagonalen.
-        let old_pos = self.player_pos;
-        let (mx, my) = mouse_position();
-        self.player_pos.x = mx.clamp(PLAYER_R, WINDOW_W - PLAYER_R);
-        self.player_pos.y = my.clamp(ARENA_TOP + PLAYER_R, WINDOW_H - PLAYER_R);
+        // Bewegung: WASD/Pfeile (8-Wege), is_key_down = solange halten
+        let mut dir = vec2(0.0, 0.0);
+        if is_key_down(KeyCode::Left) || is_key_down(KeyCode::A) {
+            dir.x -= 1.0;
+        }
+        if is_key_down(KeyCode::Right) || is_key_down(KeyCode::D) {
+            dir.x += 1.0;
+        }
+        if is_key_down(KeyCode::Up) || is_key_down(KeyCode::W) {
+            dir.y -= 1.0;
+        }
+        if is_key_down(KeyCode::Down) || is_key_down(KeyCode::S) {
+            dir.y += 1.0;
+        }
+        if dir.length_squared() > 0.0 {
+            self.player_pos += dir.normalize() * PLAYER_SPEED * dt;
+        }
+        self.player_pos.x = self.player_pos.x.clamp(PLAYER_R, WINDOW_W - PLAYER_R);
+        self.player_pos.y = self.player_pos.y.clamp(ARENA_TOP + PLAYER_R, WINDOW_H - PLAYER_R);
 
-        // Zielrichtung: nächster Gegner (Auto-Aim), sonst Bewegungsrichtung
-        if let Some(np) = self.nearest_enemy_pos() {
-            let to = np - self.player_pos;
-            if to.length_squared() > 0.0001 {
-                self.facing = to.normalize();
-            }
-        } else {
-            let moved = self.player_pos - old_pos;
-            if moved.length_squared() > 0.0001 {
-                self.facing = moved.normalize();
-            }
+        // Zielrichtung: Mauszeiger — Auto-Feuer zielt dorthin (Twin-Stick)
+        let (mx, my) = mouse_position();
+        let to = vec2(mx, my) - self.player_pos;
+        if to.length_squared() > 0.0001 {
+            self.facing = to.normalize();
         }
 
         if self.invincible > 0.0 {
@@ -433,7 +429,7 @@ impl UltraNova {
 
         if self.between > 0.0 && self.wave == 1 && self.state == State::Playing {
             centered_text(
-                "MOVE WITH MOUSE - AUTO-FIRE",
+                "WASD MOVE - MOUSE AIM - AUTO-FIRE",
                 WINDOW_W,
                 ARENA_TOP + 330.0,
                 14.0,

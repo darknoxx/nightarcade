@@ -54,7 +54,7 @@ const GAMES: [GameEntry; 3] = [
     GameEntry {
         id: GameId::UltraNova,
         title: "ULTRA-NOVA",
-        subtitle: "TOP-DOWN SHOOTER - MOUSE / AUTO-FIRE",
+        subtitle: "TOP-DOWN SHOOTER - WASD + MOUSE",
         accent: CYAN,
         available: true,
         key: "ultranova",
