@@ -203,10 +203,10 @@ impl NightSky {
         let mut stars = Vec::new();
         for _ in 0..90 {
             let color = match rng.below(10) {
-                0 => Color::new(CYAN.r, CYAN.g, CYAN.b, 0.55),
-                1 => Color::new(MAGENTA.r, MAGENTA.g, MAGENTA.b, 0.50),
-                2 => Color::new(GOLD.r, GOLD.g, GOLD.b, 0.45),
-                _ => Color::new(0.80, 0.86, 1.00, 0.25 + rng.below(30) as f32 / 100.0),
+                0 => Color::new(CYAN.r, CYAN.g, CYAN.b, 0.70),
+                1 => Color::new(MAGENTA.r, MAGENTA.g, MAGENTA.b, 0.65),
+                2 => Color::new(GOLD.r, GOLD.g, GOLD.b, 0.60),
+                _ => Color::new(0.80, 0.86, 1.00, 0.40 + rng.below(30) as f32 / 100.0),
             };
             stars.push(SkyStar {
                 pos: vec2(
@@ -246,27 +246,22 @@ impl NightSky {
     }
 
     fn spawn_shooting(&mut self) {
-        let from_left = self.rng.below(2) == 0;
-        let x = if from_left {
-            -40.0 + self.rng.below(140) as f32
-        } else {
-            WINDOW_W + 40.0 - self.rng.below(140) as f32
-        };
-        let y = -30.0 + self.rng.below((WINDOW_H * 0.45) as i32) as f32;
-        let dir = if from_left { 1.0 } else { -1.0 };
-        let angle = (22.0 + self.rng.below(26) as f32).to_radians();
-        let speed = 380.0 + self.rng.below(260) as f32;
+        // Vollrandom: jede Richtung möglich, Startpunkt irgendwo im Fenster
+        let angle = (self.rng.below(360) as f32).to_radians();
+        let speed = 320.0 + self.rng.below(320) as f32;
+        let x = -60.0 + self.rng.below((WINDOW_W + 120.0) as i32) as f32;
+        let y = -60.0 + self.rng.below((WINDOW_H + 120.0) as i32) as f32;
         self.shooting.push(ShootingStar {
             pos: vec2(x, y),
-            vel: vec2(dir * angle.cos() * speed, angle.sin() * speed),
-            life: 2.2,
+            vel: vec2(angle.cos() * speed, angle.sin() * speed),
+            life: 2.5,
         });
     }
 
     pub fn draw(&self, t: f32) {
         for st in &self.stars {
             let tw = 0.5 + 0.5 * (t * st.speed + st.phase).sin();
-            let a = st.color.a * (0.30 + 0.70 * tw);
+            let a = st.color.a * (0.45 + 0.55 * tw);
             draw_rectangle(
                 st.pos.x,
                 st.pos.y,
