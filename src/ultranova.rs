@@ -1,9 +1,10 @@
 //! ULTRA-NOVA — Top-Down Shoot-Em-Up, drittes Spiel der NightArcade.
 //!
 //! Twin-Stick-Steuerung: WASD/Pfeile bewegen das Schiff (8-Wege), die Maus
-//! ist das Zielretikel — es feuert automatisch auf den Cursor. Gegner (Jäger +
-//! schnellere Darter) spawnen an den Rändern und jagen dich in immer dichter
-//! werdenden Wellen.
+//! ist das Zielretikel — es feuert automatisch auf den Cursor. Der Systemzeiger
+//! wird ans Fenster gefesselt (Cursor-Grab) und ausgeblendet; ein eigenes
+//! Fadenkreuz zeigt die Zielposition. Gegner (Jäger + schnellere Darter)
+//! spawnen an den Rändern und jagen dich in immer dichter werdenden Wellen.
 
 use crate::audio::Sounds;
 use crate::retro::{GOLD, MAGENTA};
@@ -83,6 +84,8 @@ struct Enemy {
 pub struct UltraNova {
     player_pos: Vec2,
     facing: Vec2,
+    prev_mouse: Vec2,
+    aim: Vec2,
     fire_timer: f32,
     invincible: f32,
     bullets: Vec<Bullet>,
@@ -111,9 +114,15 @@ fn wave_batch(w: u32) -> i32 {
 
 impl UltraNova {
     pub fn new(best: u32) -> Self {
+        let (mx, my) = mouse_position();
+        let start = vec2(mx, my);
+        set_cursor_grab(true); // Zeiger ans Fenster fesseln
+        show_mouse(false);     // Systemzeiger aus — wir zeichnen ein Retikel
         let mut u = UltraNova {
             player_pos: vec2(WINDOW_W / 2.0, ARENA_TOP + ARENA_H / 2.0),
             facing: vec2(0.0, -1.0),
+            prev_mouse: start,
+            aim: vec2(mx.clamp(0.0, WINDOW_W), my.clamp(ARENA_TOP, WINDOW_H)),
             fire_timer: 0.0,
             invincible: 1.0,
             bullets: vec![],
@@ -153,8 +162,21 @@ impl UltraNova {
         scores: &mut Scores,
     ) -> UltraNovaAction {
         if is_key_pressed(KeyCode::Escape) {
+            set_cursor_grab(false);
+            show_mouse(true);
             return UltraNovaAction::BackToMenu;
         }
+
+        // Maus-Delta-Tracking: mit Cursor-Grab bleibt die Aim auch aktuell,
+        // wenn der Zeiger vom Fenster driftet. Eigene, ans Spielfeld geklemmte
+        // Zielposition führen (kein Dead-Zone beim Zurückdrehen).
+        let (mx, my) = mouse_position();
+        let cur = vec2(mx, my);
+        let delta = cur - self.prev_mouse;
+        self.prev_mouse = cur;
+        self.aim += delta;
+        self.aim.x = self.aim.x.clamp(0.0, WINDOW_W);
+        self.aim.y = self.aim.y.clamp(ARENA_TOP, WINDOW_H);
 
         match self.state {
             State::Playing => {
@@ -209,9 +231,8 @@ impl UltraNova {
         self.player_pos.x = self.player_pos.x.clamp(PLAYER_R, WINDOW_W - PLAYER_R);
         self.player_pos.y = self.player_pos.y.clamp(ARENA_TOP + PLAYER_R, WINDOW_H - PLAYER_R);
 
-        // Zielrichtung: Mauszeiger — Auto-Feuer zielt dorthin (Twin-Stick)
-        let (mx, my) = mouse_position();
-        let to = vec2(mx, my) - self.player_pos;
+        // Zielrichtung: Auto-Feuer zielt auf die geklemmte Maus-Zielposition
+        let to = self.aim - self.player_pos;
         if to.length_squared() > 0.0001 {
             self.facing = to.normalize();
         }
@@ -545,6 +566,28 @@ impl UltraNova {
                 GOLD,
             );
         }
+
+        // Fadenkreuz-Retikel (Systemzeiger ist ausgeblendet)
+        let rc = CYAN;
+        draw_circle(self.aim.x + ox, self.aim.y + oy, 13.0, Color::new(rc.r, rc.g, rc.b, 0.10));
+        draw_circle_lines(self.aim.x + ox, self.aim.y + oy, 9.0, 1.5, rc);
+        draw_line(
+            self.aim.x - 13.0 + ox,
+            self.aim.y + oy,
+            self.aim.x + 13.0 + ox,
+            self.aim.y + oy,
+            2.0,
+            rc,
+        );
+        draw_line(
+            self.aim.x + ox,
+            self.aim.y - 13.0 + oy,
+            self.aim.x + ox,
+            self.aim.y + 13.0 + oy,
+            2.0,
+            rc,
+        );
+        draw_circle(self.aim.x + ox, self.aim.y + oy, 2.5, rc);
 
         draw_particles(&self.particles, ox, oy);
     }
