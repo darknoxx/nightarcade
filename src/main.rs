@@ -5,6 +5,7 @@ mod breakout;
 mod retro;
 mod scores;
 mod sizzle;
+mod ultranova;
 
 use audio::Sounds;
 use breakout::{Breakout, BreakoutAction};
@@ -13,6 +14,7 @@ use retro::{GOLD, MAGENTA};
 use retro::*;
 use scores::Scores;
 use sizzle::{Sizzle, SizzleAction};
+use ultranova::{UltraNova, UltraNovaAction};
 
 // ---------------- Spiel-Liste ----------------
 
@@ -20,7 +22,7 @@ use sizzle::{Sizzle, SizzleAction};
 enum GameId {
     Sizzle,
     Smash,
-    ComingSoon,
+    UltraNova,
 }
 
 struct GameEntry {
@@ -50,12 +52,12 @@ const GAMES: [GameEntry; 3] = [
         key: "smash",
     },
     GameEntry {
-        id: GameId::ComingSoon,
-        title: "? ? ?",
-        subtitle: "COMING SOON",
-        accent: DIM_TEXT,
-        available: false,
-        key: "",
+        id: GameId::UltraNova,
+        title: "ULTRA-NOVA",
+        subtitle: "TOP-DOWN SHOOTER - ARROWS/WASD",
+        accent: CYAN,
+        available: true,
+        key: "ultranova",
     },
 ];
 
@@ -69,6 +71,7 @@ const LIST_TOP: f32 = 296.0;
 enum ActiveGame {
     Sizzle(Sizzle),
     Breakout(Breakout),
+    UltraNova(UltraNova),
 }
 
 fn update_game(
@@ -86,6 +89,9 @@ fn update_game(
         ActiveGame::Breakout(b) => {
             matches!(b.update(dt, rng, sounds, scores), BreakoutAction::BackToMenu)
         }
+        ActiveGame::UltraNova(u) => {
+            matches!(u.update(dt, rng, sounds, scores), UltraNovaAction::BackToMenu)
+        }
     }
 }
 
@@ -93,6 +99,7 @@ fn draw_game(g: &ActiveGame, t: f32, sounds: &Sounds) {
     match g {
         ActiveGame::Sizzle(s) => s.draw(t, sounds),
         ActiveGame::Breakout(b) => b.draw(t, sounds),
+        ActiveGame::UltraNova(u) => u.draw(t, sounds),
     }
 }
 
@@ -151,7 +158,10 @@ async fn main() {
                         game = Some(ActiveGame::Breakout(Breakout::new(scores.get(entry.key))));
                         sounds.play(&sounds.start);
                     }
-                    GameId::ComingSoon => sounds.play(&sounds.denied),
+                    GameId::UltraNova => {
+                        game = Some(ActiveGame::UltraNova(UltraNova::new(scores.get(entry.key))));
+                        sounds.play(&sounds.start);
+                    }
                 }
             }
         }

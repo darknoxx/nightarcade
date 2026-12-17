@@ -58,6 +58,18 @@ fn denied_samples() -> Vec<f32> {
     tone(|_| 150.0, 0.12, 0.3)
 }
 
+fn shoot_samples() -> Vec<f32> {
+    tone(|t| (900.0 - 1100.0 * t).max(300.0), 0.05, 0.2)
+}
+
+fn explode_samples() -> Vec<f32> {
+    tone(|t| (600.0 - 900.0 * t).max(50.0), 0.2, 0.42)
+}
+
+fn hit_samples() -> Vec<f32> {
+    tone(|t| (180.0 - 80.0 * t).max(60.0), 0.28, 0.5)
+}
+
 /// 16-Bit-PCM-Mono-WAV-Encoder.
 fn to_wav(samples: &[f32]) -> Vec<u8> {
     let data_bytes = (samples.len() * 2) as u32;
@@ -88,7 +100,11 @@ pub struct Sounds {
     pub start: Option<Sound>,
     pub pause: Option<Sound>,
     pub select: Option<Sound>,
+    #[allow(dead_code)]
     pub denied: Option<Sound>,
+    pub shoot: Option<Sound>,
+    pub explode: Option<Sound>,
+    pub hit: Option<Sound>,
     pub muted: bool,
 }
 
@@ -101,6 +117,9 @@ impl Sounds {
             pause: load_sound_from_bytes(&to_wav(&pause_samples())).await.ok(),
             select: load_sound_from_bytes(&to_wav(&select_samples())).await.ok(),
             denied: load_sound_from_bytes(&to_wav(&denied_samples())).await.ok(),
+            shoot: load_sound_from_bytes(&to_wav(&shoot_samples())).await.ok(),
+            explode: load_sound_from_bytes(&to_wav(&explode_samples())).await.ok(),
+            hit: load_sound_from_bytes(&to_wav(&hit_samples())).await.ok(),
             muted: false,
         };
         if s.eat.is_none() {
