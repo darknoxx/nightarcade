@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const WINDOW_W: f32 = 640.0;
 pub const WINDOW_H: f32 = 704.0;
+pub const HUD_H: f32 = 64.0; // Score-Leiste oben
 
 // ---------------- Retro-Palette ----------------
 

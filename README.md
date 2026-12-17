@@ -17,6 +17,7 @@ Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte e
 | Spiel | Beschreibung |
 | --- | --- |
 | **Sizzle** | Der Snake-Klassiker: Neon-Schlange auf 20×20-Feld, wird schneller mit jedem Futterstück, Highscore bleibt über Runden hinweg erhalten. Steuerung: Pfeiltasten/WASD, `P` Pause, `R`/`Enter`/`Leertaste` Neustart. |
+| **Smash** | Der Breakout-Klassiker: 10×6 Neon-Steine, 3 Leben, Ball wird mit jeder Level schneller. Stein-Treffer = Partikel-Burst + Screenshake, Reflektionswinkel hängt von der Trefferposition auf dem Paddle ab. Steuerung: Pfeiltasten/`A`/`D` Paddle, `Leertaste` Ball abschießen, `P` Pause, `R`/`Enter` Neustart. |
 | ? ? ? | Coming Soon |
 
 ## Features
@@ -30,5 +31,7 @@ Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte e
 
 - `src/main.rs` — Arcade-Menü und Spiel-Routing
 - `src/sizzle.rs` — Snake-Spiel
+- `src/breakout.rs` — Breakout-Spiel
 - `src/retro.rs` — gemeinsame Effekte (Palette, RNG, Partikel, Screenshake, Scanlines)
 - `src/audio.rs` — generierte Sounds
+- `src/scores.rs` — persistente Highscores

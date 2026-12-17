@@ -9,7 +9,6 @@ use macroquad::prelude::*;
 const GRID: i32 = 20; // Spielfeld: 20 x 20 Zellen
 const CELL: f32 = 32.0; // Zellgröße in Pixeln
 const BOARD: f32 = CELL * GRID as f32; // 640 x 640 Spielfeld
-const HUD_H: f32 = 64.0; // Score-Leiste oben
 
 const EAT_COLORS: [Color; 4] = [FOOD_COLOR, Color::new(1.0, 0.63, 0.0, 1.0), GOLD, WHITE];
 const DEATH_COLORS: [Color; 4] = [SNAKE_HEAD, WHITE, FOOD_COLOR, NEON_DIM];
@@ -198,10 +197,6 @@ impl Sizzle {
             new_best: false,
             acc: 0.0,
         }
-    }
-
-    pub fn best(&self) -> u32 {
-        self.game.best
     }
 
     pub fn update(

@@ -1,11 +1,13 @@
 //! NightArcade — Arcade-Menü und Spiel-Routing.
 
 mod audio;
+mod breakout;
 mod retro;
 mod scores;
 mod sizzle;
 
 use audio::Sounds;
+use breakout::{Breakout, BreakoutAction};
 use macroquad::prelude::*;
 use retro::{GOLD, MAGENTA};
 use retro::*;
@@ -14,32 +16,85 @@ use sizzle::{Sizzle, SizzleAction};
 
 // ---------------- Spiel-Liste ----------------
 
+#[derive(Clone, Copy, PartialEq)]
+enum GameId {
+    Sizzle,
+    Smash,
+    ComingSoon,
+}
+
 struct GameEntry {
+    id: GameId,
     title: &'static str,
     subtitle: &'static str,
     accent: Color,
     available: bool,
+    key: &'static str, // Schlüssel in scores.txt
 }
 
-const GAMES: [GameEntry; 2] = [
+const GAMES: [GameEntry; 3] = [
     GameEntry {
+        id: GameId::Sizzle,
         title: "SIZZLE",
         subtitle: "SNAKE CLASSIC - ARROWS/WASD",
         accent: NEON,
         available: true,
+        key: "sizzle",
     },
     GameEntry {
+        id: GameId::Smash,
+        title: "SMASH",
+        subtitle: "BREAKOUT CLASSIC - ARROWS/SPACE",
+        accent: MAGENTA,
+        available: true,
+        key: "smash",
+    },
+    GameEntry {
+        id: GameId::ComingSoon,
         title: "? ? ?",
         subtitle: "COMING SOON",
         accent: DIM_TEXT,
         available: false,
+        key: "",
     },
 ];
 
 const CARD_W: f32 = 460.0;
 const CARD_H: f32 = 84.0;
-const CARD_GAP: f32 = 18.0;
-const LIST_TOP: f32 = 306.0;
+const CARD_GAP: f32 = 16.0;
+const LIST_TOP: f32 = 296.0;
+
+// ---------------- Aktives Spiel ----------------
+
+enum ActiveGame {
+    Sizzle(Sizzle),
+    Breakout(Breakout),
+}
+
+fn update_game(
+    g: &mut ActiveGame,
+    dt: f32,
+    rng: &mut Rng,
+    sounds: &mut Sounds,
+    scores: &mut Scores,
+) -> bool {
+    // true = zurück ins Menü
+    match g {
+        ActiveGame::Sizzle(s) => {
+            matches!(s.update(dt, rng, sounds, scores), SizzleAction::BackToMenu)
+        }
+        ActiveGame::Breakout(b) => {
+            matches!(b.update(dt, rng, sounds, scores), BreakoutAction::BackToMenu)
+        }
+    }
+}
+
+fn draw_game(g: &ActiveGame, t: f32, sounds: &Sounds) {
+    match g {
+        ActiveGame::Sizzle(s) => s.draw(t, sounds),
+        ActiveGame::Breakout(b) => b.draw(t, sounds),
+    }
+}
 
 fn window_conf() -> Conf {
     Conf {
@@ -57,9 +112,8 @@ async fn main() {
     let mut scores = Scores::load();
     let mut rng = Rng::new();
 
-    let mut game: Option<Sizzle> = None;
+    let mut game: Option<ActiveGame> = None;
     let mut selected: usize = 0;
-    let mut menu_best: u32 = scores.get("sizzle");
     let mut t: f32 = 0.0;
 
     loop {
@@ -72,12 +126,7 @@ async fn main() {
         }
 
         if let Some(g) = game.as_mut() {
-            let back = matches!(
-                g.update(dt, &mut rng, &mut sounds, &mut scores),
-                SizzleAction::BackToMenu
-            );
-            if back {
-                menu_best = g.best();
+            if update_game(g, dt, &mut rng, &mut sounds, &mut scores) {
                 game = None;
                 selected = 0;
             }
@@ -92,20 +141,26 @@ async fn main() {
                 sounds.play(&sounds.select);
             }
             if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
-                if GAMES[selected].available {
-                    game = Some(Sizzle::new(menu_best));
-                    sounds.play(&sounds.start);
-                } else {
-                    sounds.play(&sounds.denied);
+                let entry = &GAMES[selected];
+                match entry.id {
+                    GameId::Sizzle => {
+                        game = Some(ActiveGame::Sizzle(Sizzle::new(scores.get(entry.key))));
+                        sounds.play(&sounds.start);
+                    }
+                    GameId::Smash => {
+                        game = Some(ActiveGame::Breakout(Breakout::new(scores.get(entry.key))));
+                        sounds.play(&sounds.start);
+                    }
+                    GameId::ComingSoon => sounds.play(&sounds.denied),
                 }
             }
         }
 
         clear_background(BG);
         match &game {
-            Some(g) => g.draw(t, &sounds),
+            Some(g) => draw_game(g, t, &sounds),
             None => {
-                draw_menu(t, selected, menu_best);
+                draw_menu(t, selected, &scores);
                 if sounds.muted {
                     let s = "SOUND OFF";
                     let w = measure_text(s, None, 14, 1.0).width;
@@ -120,7 +175,7 @@ async fn main() {
 
 // ---------------- Menü-Zeichnung ----------------
 
-fn draw_menu(t: f32, selected: usize, menu_best: u32) {
+fn draw_menu(t: f32, selected: usize, scores: &Scores) {
     // Titel: NIGHT / ARCADE in Neonfarben
     let size = 56.0;
     let tw = measure_text("NIGHT", None, size as u16, 1.0).width;
@@ -178,18 +233,19 @@ fn draw_menu(t: f32, selected: usize, menu_best: u32) {
         draw_text(entry.title, x + 24.0, y + 38.0, 26.0, title_color);
         draw_text(entry.subtitle, x + 24.0, y + 64.0, 14.0, DIM_TEXT);
 
-        if entry.available && menu_best > 0 {
-            let s = format!("BEST {:06}", menu_best);
+        let best = scores.get(entry.key);
+        if entry.available && best > 0 {
+            let s = format!("BEST {:06}", best);
             let sw = measure_text(&s, None, 14, 1.0).width;
             draw_text(&s, x + CARD_W - 16.0 - sw, y + 64.0, 14.0, GOLD);
         }
     }
 
     if blink(t) {
-        centered_text("PRESS ENTER TO PLAY", WINDOW_W, 550.0, 18.0, GOLD);
+        centered_text("PRESS ENTER TO PLAY", WINDOW_W, 606.0, 18.0, GOLD);
     }
     let hint = "UP/DOWN SELECT - M SOUND";
     let hw = measure_text(hint, None, 14, 1.0).width;
-    draw_text(hint, (WINDOW_W - hw) / 2.0, 630.0, 14.0, DIM_TEXT);
+    draw_text(hint, (WINDOW_W - hw) / 2.0, 644.0, 14.0, DIM_TEXT);
     centered_text("(C) 2026 NIGHTARCADE", WINDOW_W, 678.0, 12.0, Color::new(0.25, 0.28, 0.35, 1.0));
 }
