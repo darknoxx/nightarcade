@@ -70,6 +70,10 @@ fn hit_samples() -> Vec<f32> {
     tone(|t| (180.0 - 80.0 * t).max(60.0), 0.28, 0.5)
 }
 
+fn dash_samples() -> Vec<f32> {
+    tone(|t| (700.0 - 500.0 * t).max(180.0), 0.1, 0.3)
+}
+
 /// 16-Bit-PCM-Mono-WAV-Encoder.
 fn to_wav(samples: &[f32]) -> Vec<u8> {
     let data_bytes = (samples.len() * 2) as u32;
@@ -105,6 +109,7 @@ pub struct Sounds {
     pub shoot: Option<Sound>,
     pub explode: Option<Sound>,
     pub hit: Option<Sound>,
+    pub dash: Option<Sound>,
     pub muted: bool,
 }
 
@@ -120,6 +125,7 @@ impl Sounds {
             shoot: load_sound_from_bytes(&to_wav(&shoot_samples())).await.ok(),
             explode: load_sound_from_bytes(&to_wav(&explode_samples())).await.ok(),
             hit: load_sound_from_bytes(&to_wav(&hit_samples())).await.ok(),
+            dash: load_sound_from_bytes(&to_wav(&dash_samples())).await.ok(),
             muted: false,
         };
         if s.eat.is_none() {

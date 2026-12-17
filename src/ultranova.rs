@@ -1,7 +1,8 @@
 //! ULTRA-NOVA — Top-Down Shoot-Em-Up, drittes Spiel der NightArcade.
 //!
 //! Twin-Stick-Steuerung: WASD/Pfeile bewegen das Schiff (8-Wege), die Maus
-//! ist das Zielretikel — es feuert automatisch auf den Cursor. Der Systemzeiger
+//! ist das Zielretikel — es feuert automatisch auf den Cursor. Leertaste
+//! auslösen einen Dash-Speed-Burst (kurze Unverwundbarkeit). Der Systemzeiger
 //! wird ans Fenster gefesselt (Cursor-Grab) und ausgeblendet; ein eigenes
 //! Fadenkreuz zeigt die Zielposition. Gegner (Jäger + schnellere Darter)
 //! spawnen an den Rändern und jagen dich in immer dichter werdenden Wellen.
@@ -47,10 +48,16 @@ const WAVE_BATCH_MAX: i32 = 40;
 const SPAWN_INTERVAL: f32 = 0.45;
 const WAVE_INTERMISSION: f32 = 1.6;
 
+// Dash (Leertaste) — kurzer Speed-Burst mit Unverwundbarkeit
+const DASH_SPEED: f32 = 900.0;
+const DASH_TIME: f32 = 0.15;
+const DASH_COOLDOWN: f32 = 1.3;
+
 const CHASER_COLORS: [Color; 3] = [MAGENTA, WHITE, GOLD];
 const DARTER_COLORS: [Color; 3] = [GOLD, WHITE, FOOD_COLOR];
 const DEATH_COLORS: [Color; 4] = [CYAN, WHITE, MAGENTA, NEON_DIM];
 const MUZZLE_COLORS: [Color; 2] = [CYAN, WHITE];
+const DASH_COLORS: [Color; 3] = [CYAN, WHITE, NEON];
 
 #[derive(Clone, Copy, PartialEq)]
 enum State {
@@ -86,6 +93,9 @@ pub struct UltraNova {
     facing: Vec2,
     prev_mouse: Vec2,
     aim: Vec2,
+    dash_timer: f32,
+    dash_cooldown: f32,
+    dash_dir: Vec2,
     fire_timer: f32,
     invincible: f32,
     bullets: Vec<Bullet>,
@@ -123,6 +133,9 @@ impl UltraNova {
             facing: vec2(0.0, -1.0),
             prev_mouse: start,
             aim: vec2(mx.clamp(0.0, WINDOW_W), my.clamp(ARENA_TOP, WINDOW_H)),
+            dash_timer: 0.0,
+            dash_cooldown: 0.0,
+            dash_dir: vec2(0.0, -1.0),
             fire_timer: 0.0,
             invincible: 1.0,
             bullets: vec![],
@@ -211,7 +224,7 @@ impl UltraNova {
     }
 
     fn step(&mut self, dt: f32, sounds: &Sounds) {
-        // Bewegung: WASD/Pfeile (8-Wege), is_key_down = solange halten
+        // Bewegungsrichtung von WASD/Pfeilen (8-Wege)
         let mut dir = vec2(0.0, 0.0);
         if is_key_down(KeyCode::Left) || is_key_down(KeyCode::A) {
             dir.x -= 1.0;
@@ -225,7 +238,38 @@ impl UltraNova {
         if is_key_down(KeyCode::Down) || is_key_down(KeyCode::S) {
             dir.y += 1.0;
         }
-        if dir.length_squared() > 0.0 {
+
+        // Dash-Cooldown ticken
+        if self.dash_cooldown > 0.0 {
+            self.dash_cooldown = (self.dash_cooldown - dt).max(0.0);
+        }
+
+        // Dash auslösen (Leertaste) — Bewegungsrichtung, sonst Zielrichtung
+        if is_key_pressed(KeyCode::Space) && self.dash_cooldown <= 0.0 && self.dash_timer <= 0.0 {
+            self.dash_dir = if dir.length_squared() > 0.0 {
+                dir.normalize()
+            } else {
+                self.facing
+            };
+            self.dash_timer = DASH_TIME;
+            self.dash_cooldown = DASH_COOLDOWN;
+            sounds.play(&sounds.dash);
+        }
+
+        // Bewegung: Dash override oder WASD
+        if self.dash_timer > 0.0 {
+            self.dash_timer -= dt;
+            self.player_pos += self.dash_dir * DASH_SPEED * dt;
+            burst(
+                &mut self.particles,
+                &mut self.rng,
+                self.player_pos,
+                &DASH_COLORS,
+                2,
+                50.0,
+                0.18,
+            );
+        } else if dir.length_squared() > 0.0 {
             self.player_pos += dir.normalize() * PLAYER_SPEED * dt;
         }
         self.player_pos.x = self.player_pos.x.clamp(PLAYER_R, WINDOW_W - PLAYER_R);
@@ -346,8 +390,8 @@ impl UltraNova {
         self.bullets.retain(|b| !b.dead);
         self.enemies.retain(|e| !e.dead);
 
-        // Gegner vs. Spieler
-        if self.invincible <= 0.0 {
+        // Gegner vs. Spieler (während Invincible oder Dash unverwundbar)
+        if self.invincible <= 0.0 && self.dash_timer <= 0.0 {
             let hit = self.enemies.iter().any(|e| {
                 let dx = e.pos.x - self.player_pos.x;
                 let dy = e.pos.y - self.player_pos.y;
@@ -450,7 +494,7 @@ impl UltraNova {
 
         if self.between > 0.0 && self.wave == 1 && self.state == State::Playing {
             centered_text(
-                "WASD MOVE - MOUSE AIM - AUTO-FIRE",
+                "WASD MOVE - MOUSE AIM - SPACE DASH",
                 WINDOW_W,
                 ARENA_TOP + 330.0,
                 14.0,
@@ -497,6 +541,13 @@ impl UltraNova {
                 );
             }
         }
+
+        // Dash-Cooldown-Anzeige (Balken füllt sich wieder)
+        let readiness = (1.0 - self.dash_cooldown / DASH_COOLDOWN).clamp(0.0, 1.0);
+        let bar_w = 60.0;
+        let bar_x = (WINDOW_W - bar_w) / 2.0;
+        draw_rectangle(bar_x, 57.0, bar_w, 3.0, NEON_DIM);
+        draw_rectangle(bar_x, 57.0, bar_w * readiness, 3.0, CYAN);
     }
 
     fn draw_arena(&self, t: f32) {
