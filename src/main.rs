@@ -2,12 +2,14 @@
 
 mod audio;
 mod retro;
+mod scores;
 mod sizzle;
 
 use audio::Sounds;
 use macroquad::prelude::*;
 use retro::{GOLD, MAGENTA};
 use retro::*;
+use scores::Scores;
 use sizzle::{Sizzle, SizzleAction};
 
 // ---------------- Spiel-Liste ----------------
@@ -52,11 +54,12 @@ fn window_conf() -> Conf {
 #[macroquad::main(window_conf)]
 async fn main() {
     let mut sounds = Sounds::load().await;
+    let mut scores = Scores::load();
     let mut rng = Rng::new();
 
     let mut game: Option<Sizzle> = None;
     let mut selected: usize = 0;
-    let mut menu_best: u32 = 0;
+    let mut menu_best: u32 = scores.get("sizzle");
     let mut t: f32 = 0.0;
 
     loop {
@@ -69,7 +72,10 @@ async fn main() {
         }
 
         if let Some(g) = game.as_mut() {
-            let back = matches!(g.update(dt, &mut rng, &mut sounds), SizzleAction::BackToMenu);
+            let back = matches!(
+                g.update(dt, &mut rng, &mut sounds, &mut scores),
+                SizzleAction::BackToMenu
+            );
             if back {
                 menu_best = g.best();
                 game = None;

@@ -3,6 +3,7 @@
 use crate::audio::Sounds;
 use crate::retro::GOLD;
 use crate::retro::*;
+use crate::scores::Scores;
 use macroquad::prelude::*;
 
 const GRID: i32 = 20; // Spielfeld: 20 x 20 Zellen
@@ -203,7 +204,13 @@ impl Sizzle {
         self.game.best
     }
 
-    pub fn update(&mut self, dt: f32, rng: &mut Rng, sounds: &mut Sounds) -> SizzleAction {
+    pub fn update(
+        &mut self,
+        dt: f32,
+        rng: &mut Rng,
+        sounds: &mut Sounds,
+        scores: &mut Scores,
+    ) -> SizzleAction {
         // ESC jederzeit zurück ins Arcade-Menü
         if is_key_pressed(KeyCode::Escape) {
             return SizzleAction::BackToMenu;
@@ -248,6 +255,8 @@ impl Sizzle {
                         }
                         self.acc -= self.game.tick_duration();
                     }
+                    // Highscore sofort persistent speichern, sobald ein Rekord fällt
+                    scores.submit("sizzle", self.game.best);
                 }
             }
             State::GameOver => {

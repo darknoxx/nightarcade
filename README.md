@@ -24,6 +24,7 @@ Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte e
 - **Retro-Design:** Neon-Palette, Arcade-HUD, CRT-Scanlines, Pixel-Deko, blinkende Prompts
 - **Effekte:** Partikel-Bursts, Screenshake, pulsierendes Futter, Glow, Death-Flicker, „NEW HI-SCORE!"
 - **Sounds:** Square-Wellen-Chiptune-Effekte werden zur Laufzeit als WAV generiert (Fressen, Tod, Start, Pause, Menü-Navigation)
+- **Persistent Highscores:** werden in `scores.txt` im Startverzeichnis gespeichert (sobald ein Rekord fällt), bleiben also über Neustarts hinweg erhalten. Die Datei ist leicht von Hand editierbar (`name=punktzahl`) und liegt in der `.gitignore`.
 
 ## Struktur
 
