@@ -1,25 +1,33 @@
-# Snake (Retro Edition)
+# NightArcade
 
-Ein kleines Snake-Spiel in Rust mit [macroquad](https://github.com/MacroQuad-RS/macroquad) — im Retro-Arcade-Look mit CRT-Scanlines, Partikeln, Screenshake und generierten Chip-Tune-Sounds.
+Eine kleine Retro-Arcade-Sammlung in Rust mit [macroquad](https://github.com/MacroQuad-RS/macroquad) — Neon-Look, CRT-Scanlines, Partikel, Screenshake und zur Laufzeit generierte Chip-Tune-Sounds (keine Audio-Assets nötig).
 
-## Spielen
+## Starten
 
 ```sh
 cargo run
 ```
 
-## Steuerung
+## Menü
 
-| Taste | Aktion |
+Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte es mit `Enter`/`Leertaste`. `M` schaltet den Ton um. Mit `ESC` komme ich aus jedem Spiel zurück ins Menü.
+
+## Spiele
+
+| Spiel | Beschreibung |
 | --- | --- |
-| Pfeiltasten / `W` `A` `S` `D` | steuern |
-| `P` | Pause |
-| `M` | Ton an/aus |
-| `R` / `Leertaste` | Neustart (nach Game Over) |
+| **Sizzle** | Der Snake-Klassiker: Neon-Schlange auf 20×20-Feld, wird schneller mit jedem Futterstück, Highscore bleibt über Runden hinweg erhalten. Steuerung: Pfeiltasten/WASD, `P` Pause, `R`/`Enter`/`Leertaste` Neustart. |
+| ? ? ? | Coming Soon |
 
 ## Features
 
-- **Retro-Design:** Neon-Palette, Score-HUD im Arcade-Stil, CRT-Scanlines, Pixel-Deko-Schlange auf dem Titelbildschirm
-- **Effekte:** Partikel-Burst beim Fressen und beim Tod, Screenshake, pulsierendes Futter, Glühen um die Schlange, Flicker bei Game Over, blinkende Prompts, „NEW HI-SCORE!“-Anzeige
-- **Sounds:** komplette Chip-Tune-Effekte werden zur Laufzeit als Square-Wellen generiert (Fressen, Tod, Start, Pause) — keine Audio-Assets nötig
-- **Gameplay:** die Schlange wird schneller, je mehr sie frisst; Highscore bleibt über Runden hinweg erhalten (solange das Programm läuft)
+- **Retro-Design:** Neon-Palette, Arcade-HUD, CRT-Scanlines, Pixel-Deko, blinkende Prompts
+- **Effekte:** Partikel-Bursts, Screenshake, pulsierendes Futter, Glow, Death-Flicker, „NEW HI-SCORE!"
+- **Sounds:** Square-Wellen-Chiptune-Effekte werden zur Laufzeit als WAV generiert (Fressen, Tod, Start, Pause, Menü-Navigation)
+
+## Struktur
+
+- `src/main.rs` — Arcade-Menü und Spiel-Routing
+- `src/sizzle.rs` — Snake-Spiel
+- `src/retro.rs` — gemeinsame Effekte (Palette, RNG, Partikel, Screenshake, Scanlines)
+- `src/audio.rs` — generierte Sounds
