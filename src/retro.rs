@@ -171,29 +171,34 @@ pub fn draw_scanlines() {
     }
 }
 
-/// Deko-Schlange im Pixel-Look (Treppchen-Verlauf) mit Apfel.
-pub fn draw_pixel_snake(cx: f32, cy: f32) {
-    let path: [(i32, i32); 11] = [
-        (0, 0), (1, 0), (2, 0), (2, 1), (3, 1), (4, 1),
-        (4, 2), (5, 2), (6, 2), (6, 3), (7, 3),
-    ];
-    let cs = 13.0;
-    let x0 = cx - 9.0 * cs / 2.0;
-    let y0 = cy;
-    let n = path.len() as f32 - 1.0;
-    for (i, &(px, py)) in path.iter().enumerate() {
-        let tr = i as f32 / n;
-        let color = lerp_color(SNAKE_TAIL, SNAKE_HEAD, tr);
-        draw_rectangle(x0 + px as f32 * cs, y0 + py as f32 * cs, cs - 1.0, cs - 1.0, color);
-    }
-    // Kopf mit Augen (schaut zum Apfel)
-    let hx = x0 + 7.0 * cs;
-    let hy = y0 + 3.0 * cs;
-    let eye = Color::new(0.03, 0.05, 0.08, 1.0);
-    draw_rectangle(hx + cs - 6.0, hy + 3.0, 2.0, 2.0, eye);
-    draw_rectangle(hx + cs - 6.0, hy + cs - 5.0, 2.0, 2.0, eye);
-    // Apfel
-    let ax = x0 + 8.0 * cs;
-    draw_rectangle(ax, hy, cs - 1.0, cs - 1.0, FOOD_COLOR);
-    draw_rectangle(ax + cs - 5.0, hy - 3.0, 3.0, 3.0, NEON);
+/// Neon-Arcade-Joystick als Menü-Deko — steht für die ganze Sammlung,
+/// nicht nur für ein einzelnes Spiel.
+pub fn draw_pixel_joystick(cx: f32, cy: f32) {
+    // Glow um den Knopf
+    draw_circle(cx, cy - 20.0, 16.0, Color::new(MAGENTA.r, MAGENTA.g, MAGENTA.b, 0.13));
+
+    // Stick
+    draw_rectangle(cx - 3.0, cy - 20.0, 6.0, 26.0, CYAN);
+    draw_rectangle(cx - 3.0, cy - 20.0, 2.0, 26.0, Color::new(1.0, 1.0, 1.0, 0.22));
+
+    // Knopf
+    draw_circle(cx, cy - 20.0, 8.0, MAGENTA);
+    draw_circle(cx - 2.5, cy - 22.5, 2.5, Color::new(1.0, 1.0, 1.0, 0.55));
+
+    // Basis (Plattform) mit Neon-Kanten
+    draw_rectangle(cx - 26.0, cy + 6.0, 52.0, 12.0, HUD_BG);
+    draw_rectangle(cx - 26.0, cy + 6.0, 52.0, 2.0, NEON);
+    draw_rectangle(cx - 26.0, cy + 16.0, 52.0, 2.0, NEON_DIM);
+    draw_rectangle(cx - 26.0, cy + 6.0, 2.0, 12.0, NEON_DIM);
+    draw_rectangle(cx + 24.0, cy + 6.0, 2.0, 12.0, NEON_DIM);
+
+    // Buttons auf der Basis
+    draw_circle(cx - 13.0, cy + 12.0, 3.5, GOLD);
+    draw_circle(cx + 13.0, cy + 12.0, 3.5, CYAN);
+
+    // ein paar Funkel-Sterne (Night-Vibe)
+    draw_rectangle(cx - 44.0, cy - 12.0, 2.0, 2.0, GOLD);
+    draw_rectangle(cx + 42.0, cy - 6.0, 2.0, 2.0, CYAN);
+    draw_rectangle(cx - 34.0, cy + 22.0, 2.0, 2.0, MAGENTA);
+    draw_rectangle(cx + 36.0, cy + 20.0, 2.0, 2.0, NEON);
 }

@@ -201,8 +201,8 @@ fn draw_menu(t: f32, selected: usize, scores: &Scores) {
     // Trennlinie unter dem Titel
     draw_rectangle((WINDOW_W - 320.0) / 2.0, 192.0, 320.0, 2.0, NEON_DIM);
 
-    // Pixel-Deko-Schlange unter dem Titel
-    draw_pixel_snake(WINDOW_W / 2.0, 210.0);
+    // Neon-Joystick-Deko unter dem Titel
+    draw_pixel_joystick(WINDOW_W / 2.0, 224.0);
 
     centered_text("SELECT YOUR GAME", WINDOW_W, 280.0, 14.0, DIM_TEXT);
 
