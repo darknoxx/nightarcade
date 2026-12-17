@@ -134,12 +134,13 @@ impl Breakout {
                 }
 
                 if !self.paused {
-                    // Paddle-Bewegung
+                    // Paddle-Bewegung — is_key_down: kontinuierliche
+                    // Bewegung, solange die Taste gehalten wird
                     let mut dir = 0.0f32;
-                    if is_key_pressed(KeyCode::Left) || is_key_pressed(KeyCode::A) {
+                    if is_key_down(KeyCode::Left) || is_key_down(KeyCode::A) {
                         dir -= 1.0;
                     }
-                    if is_key_pressed(KeyCode::Right) || is_key_pressed(KeyCode::D) {
+                    if is_key_down(KeyCode::Right) || is_key_down(KeyCode::D) {
                         dir += 1.0;
                     }
                     self.paddle_x += dir * PADDLE_SPEED * dt;
