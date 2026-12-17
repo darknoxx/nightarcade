@@ -1,4 +1,5 @@
-//! Gemeinsame Retro-Helfer: Palette, RNG, Partikel, Screenshake, Text, Scanlines.
+//! Gemeinsame Retro-Helfer: Palette, RNG, Partikel, Screenshake, Text,
+//! Scanlines und Nachthimmel (Sterne + Sternschnuppen).
 
 use macroquad::prelude::*;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -171,34 +172,134 @@ pub fn draw_scanlines() {
     }
 }
 
-/// Neon-Arcade-Joystick als Menü-Deko — steht für die ganze Sammlung,
-/// nicht nur für ein einzelnes Spiel.
-pub fn draw_pixel_joystick(cx: f32, cy: f32) {
-    // Glow um den Knopf
-    draw_circle(cx, cy - 20.0, 16.0, Color::new(MAGENTA.r, MAGENTA.g, MAGENTA.b, 0.13));
+// ---------------- Nachthimmel (Menü-Hintergrund) ----------------
 
-    // Stick
-    draw_rectangle(cx - 3.0, cy - 20.0, 6.0, 26.0, CYAN);
-    draw_rectangle(cx - 3.0, cy - 20.0, 2.0, 26.0, Color::new(1.0, 1.0, 1.0, 0.22));
+struct SkyStar {
+    pos: Vec2,
+    phase: f32,
+    speed: f32,
+    size: f32,
+    color: Color, // alpha = Grundhelligkeit
+}
 
-    // Knopf
-    draw_circle(cx, cy - 20.0, 8.0, MAGENTA);
-    draw_circle(cx - 2.5, cy - 22.5, 2.5, Color::new(1.0, 1.0, 1.0, 0.55));
+struct ShootingStar {
+    pos: Vec2,
+    vel: Vec2,
+    life: f32,
+}
 
-    // Basis (Plattform) mit Neon-Kanten
-    draw_rectangle(cx - 26.0, cy + 6.0, 52.0, 12.0, HUD_BG);
-    draw_rectangle(cx - 26.0, cy + 6.0, 52.0, 2.0, NEON);
-    draw_rectangle(cx - 26.0, cy + 16.0, 52.0, 2.0, NEON_DIM);
-    draw_rectangle(cx - 26.0, cy + 6.0, 2.0, 12.0, NEON_DIM);
-    draw_rectangle(cx + 24.0, cy + 6.0, 2.0, 12.0, NEON_DIM);
+/// Dezent funkelnde Sterne + gelegentliche Sternschnuppen als
+/// Hintergrund-Atmosphäre für das Menü.
+pub struct NightSky {
+    stars: Vec<SkyStar>,
+    shooting: Vec<ShootingStar>,
+    spawn_timer: f32,
+    rng: Rng,
+}
 
-    // Buttons auf der Basis
-    draw_circle(cx - 13.0, cy + 12.0, 3.5, GOLD);
-    draw_circle(cx + 13.0, cy + 12.0, 3.5, CYAN);
+impl NightSky {
+    pub fn new() -> Self {
+        let mut rng = Rng::new();
+        let mut stars = Vec::new();
+        for _ in 0..90 {
+            let color = match rng.below(10) {
+                0 => Color::new(CYAN.r, CYAN.g, CYAN.b, 0.55),
+                1 => Color::new(MAGENTA.r, MAGENTA.g, MAGENTA.b, 0.50),
+                2 => Color::new(GOLD.r, GOLD.g, GOLD.b, 0.45),
+                _ => Color::new(0.80, 0.86, 1.00, 0.25 + rng.below(30) as f32 / 100.0),
+            };
+            stars.push(SkyStar {
+                pos: vec2(
+                    rng.below(WINDOW_W as i32) as f32,
+                    rng.below(WINDOW_H as i32) as f32,
+                ),
+                phase: rng.below(628) as f32 / 100.0,
+                speed: 0.5 + rng.below(26) as f32 / 10.0,
+                size: if rng.below(5) == 0 { 2.0 } else { 1.0 },
+                color,
+            });
+        }
+        NightSky {
+            stars,
+            shooting: vec![],
+            spawn_timer: 1.5,
+            rng,
+        }
+    }
 
-    // ein paar Funkel-Sterne (Night-Vibe)
-    draw_rectangle(cx - 44.0, cy - 12.0, 2.0, 2.0, GOLD);
-    draw_rectangle(cx + 42.0, cy - 6.0, 2.0, 2.0, CYAN);
-    draw_rectangle(cx - 34.0, cy + 22.0, 2.0, 2.0, MAGENTA);
-    draw_rectangle(cx + 36.0, cy + 20.0, 2.0, 2.0, NEON);
+    pub fn update(&mut self, dt: f32) {
+        self.spawn_timer -= dt;
+        if self.spawn_timer <= 0.0 {
+            self.spawn_shooting();
+            self.spawn_timer = 4.0 + self.rng.below(60) as f32;
+        }
+        for s in self.shooting.iter_mut() {
+            s.pos += s.vel * dt;
+            s.life -= dt;
+        }
+        self.shooting.retain(|s| {
+            s.life > 0.0
+                && s.pos.x > -160.0
+                && s.pos.x < WINDOW_W + 160.0
+                && s.pos.y < WINDOW_H + 160.0
+        });
+    }
+
+    fn spawn_shooting(&mut self) {
+        let from_left = self.rng.below(2) == 0;
+        let x = if from_left {
+            -40.0 + self.rng.below(140) as f32
+        } else {
+            WINDOW_W + 40.0 - self.rng.below(140) as f32
+        };
+        let y = -30.0 + self.rng.below((WINDOW_H * 0.45) as i32) as f32;
+        let dir = if from_left { 1.0 } else { -1.0 };
+        let angle = (22.0 + self.rng.below(26) as f32).to_radians();
+        let speed = 380.0 + self.rng.below(260) as f32;
+        self.shooting.push(ShootingStar {
+            pos: vec2(x, y),
+            vel: vec2(dir * angle.cos() * speed, angle.sin() * speed),
+            life: 2.2,
+        });
+    }
+
+    pub fn draw(&self, t: f32) {
+        for st in &self.stars {
+            let tw = 0.5 + 0.5 * (t * st.speed + st.phase).sin();
+            let a = st.color.a * (0.30 + 0.70 * tw);
+            draw_rectangle(
+                st.pos.x,
+                st.pos.y,
+                st.size,
+                st.size,
+                Color::new(st.color.r, st.color.g, st.color.b, a),
+            );
+        }
+        for s in &self.shooting {
+            self.draw_shooting(s);
+        }
+    }
+
+    fn draw_shooting(&self, s: &ShootingStar) {
+        let dir = s.vel.normalize();
+        let tail_len = 120.0;
+        let segs = 12;
+        for i in 0..segs {
+            let f0 = i as f32 / segs as f32;
+            let f1 = (i + 1) as f32 / segs as f32;
+            let p0 = s.pos - dir * (tail_len * f0);
+            let p1 = s.pos - dir * (tail_len * f1);
+            let a = 0.70 * (1.0 - f0);
+            draw_line(
+                p0.x,
+                p0.y,
+                p1.x,
+                p1.y,
+                2.2 - 1.6 * f0,
+                Color::new(0.85, 0.95, 1.0, a),
+            );
+        }
+        draw_circle(s.pos.x, s.pos.y, 2.0, WHITE);
+        draw_circle(s.pos.x, s.pos.y, 4.5, Color::new(0.6, 0.9, 1.0, 0.25));
+    }
 }

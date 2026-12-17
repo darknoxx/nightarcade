@@ -64,7 +64,7 @@ const GAMES: [GameEntry; 3] = [
 const CARD_W: f32 = 460.0;
 const CARD_H: f32 = 84.0;
 const CARD_GAP: f32 = 16.0;
-const LIST_TOP: f32 = 296.0;
+const LIST_TOP: f32 = 266.0;
 
 // ---------------- Aktives Spiel ----------------
 
@@ -122,6 +122,7 @@ async fn main() {
     let mut game: Option<ActiveGame> = None;
     let mut selected: usize = 0;
     let mut t: f32 = 0.0;
+    let mut sky = NightSky::new();
 
     loop {
         let dt = get_frame_time().min(0.25);
@@ -138,6 +139,7 @@ async fn main() {
                 selected = 0;
             }
         } else {
+            sky.update(dt);
             // Menü-Navigation
             if is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W) {
                 selected = (selected + GAMES.len() - 1) % GAMES.len();
@@ -170,6 +172,7 @@ async fn main() {
         match &game {
             Some(g) => draw_game(g, t, &sounds),
             None => {
+                sky.draw(t);
                 draw_menu(t, selected, &scores);
                 if sounds.muted {
                     let s = "SOUND OFF";
@@ -201,10 +204,7 @@ fn draw_menu(t: f32, selected: usize, scores: &Scores) {
     // Trennlinie unter dem Titel
     draw_rectangle((WINDOW_W - 320.0) / 2.0, 192.0, 320.0, 2.0, NEON_DIM);
 
-    // Neon-Joystick-Deko unter dem Titel
-    draw_pixel_joystick(WINDOW_W / 2.0, 224.0);
-
-    centered_text("SELECT YOUR GAME", WINDOW_W, 280.0, 14.0, DIM_TEXT);
+    centered_text("SELECT YOUR GAME", WINDOW_W, 250.0, 14.0, DIM_TEXT);
 
     // Spiel-Karten
     for (i, entry) in GAMES.iter().enumerate() {
@@ -252,10 +252,10 @@ fn draw_menu(t: f32, selected: usize, scores: &Scores) {
     }
 
     if blink(t) {
-        centered_text("PRESS ENTER TO PLAY", WINDOW_W, 606.0, 18.0, GOLD);
+        centered_text("PRESS ENTER TO PLAY", WINDOW_W, 580.0, 18.0, GOLD);
     }
     let hint = "UP/DOWN SELECT - M SOUND";
     let hw = measure_text(hint, None, 14, 1.0).width;
-    draw_text(hint, (WINDOW_W - hw) / 2.0, 644.0, 14.0, DIM_TEXT);
+    draw_text(hint, (WINDOW_W - hw) / 2.0, 628.0, 14.0, DIM_TEXT);
     centered_text("(C) 2026 NIGHTARCADE", WINDOW_W, 678.0, 12.0, Color::new(0.25, 0.28, 0.35, 1.0));
 }
