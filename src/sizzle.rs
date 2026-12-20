@@ -1,6 +1,7 @@
 //! SIZZLE — der Snake-Klassiker, erstes Spiel der NightArcade.
 
 use crate::audio::Sounds;
+use crate::initials::{discard_chars, Initials};
 use crate::retro::GOLD;
 use crate::retro::*;
 use crate::scores::Scores;
@@ -183,6 +184,8 @@ pub struct Sizzle {
     shake: Shake,
     shake_off: Vec2,
     new_best: bool,
+    initials_active: bool,
+    initials: Initials,
     acc: f32,
 }
 
@@ -195,6 +198,8 @@ impl Sizzle {
             shake: Shake::idle(),
             shake_off: vec2(0.0, 0.0),
             new_best: false,
+            initials_active: false,
+            initials: Initials::new(),
             acc: 0.0,
         }
     }
@@ -214,6 +219,13 @@ impl Sizzle {
             } else {
                 return SizzleAction::BackToMenu;
             }
+        }
+
+        // Zeichen-Queue wird von macroquad NICHT pro Frame geleert — solange
+        // das Initials-Widget nicht aktiv ist, wegwerfen. Beim Spiel tippt man
+        // WASD; die Zeichen würden sich sonst ansammeln und das Widget fluten.
+        if !self.initials_active {
+            discard_chars();
         }
 
         match self.state {
@@ -255,6 +267,11 @@ impl Sizzle {
                                 sounds.play(&sounds.die);
                                 self.shake = Shake::new(0.5, 8.0);
                                 self.new_best = self.game.score > self.game.run_start_best && self.game.score > 0;
+                                // Echter Rekord → Initials-Eingabe aktivieren (Arcade-Style)
+                                self.initials_active = self.new_best;
+                                if self.new_best {
+                                    self.initials = Initials::new();
+                                }
                                 burst(&mut self.particles, rng, cell_center(self.game.snake[0]), &DEATH_COLORS, 26, 220.0, 0.7);
                                 self.state = State::GameOver;
                             }
@@ -267,7 +284,14 @@ impl Sizzle {
                 }
             }
             State::GameOver => {
-                if is_key_pressed(KeyCode::R)
+                if self.initials_active {
+                    // Solange Initials eingegeben werden, sind die Neustart-
+                    // Tasten blockiert (Enter bestätigt jetzt).
+                    if self.initials.update(sounds) {
+                        scores.set_initials("sizzle", &self.initials.text());
+                        self.initials_active = false;
+                    }
+                } else if is_key_pressed(KeyCode::R)
                     || is_key_pressed(KeyCode::Space)
                     || is_key_pressed(KeyCode::Enter)
                 {
@@ -276,6 +300,7 @@ impl Sizzle {
                     self.state = State::Playing;
                     self.particles.clear();
                     self.new_best = false;
+                    self.initials_active = false;
                     self.acc = 0.0;
                     sounds.play(&sounds.start);
                 }
@@ -413,8 +438,26 @@ impl Sizzle {
 
         centered_text(&format!("SCORE {:06}", self.game.score), WINDOW_W, HUD_H + 300.0, 20.0, WHITE);
         centered_text(&format!("HI-SCORE {:06}", self.game.best), WINDOW_W, HUD_H + 330.0, 20.0, GOLD);
-        if self.new_best && blink(t) {
-            centered_text("NEW HI-SCORE!", WINDOW_W, HUD_H + 372.0, 18.0, CYAN);
+
+        if self.initials_active {
+            // Initials-Eingabe übernimmt den unteren Bereich
+            self.initials.draw(t, WINDOW_W, HUD_H + 364.0);
+            centered_text("ESC: BACK TO MENU", WINDOW_W, HUD_H + 504.0, 14.0, DIM_TEXT);
+            return;
+        }
+
+        if self.new_best {
+            if self.initials.is_done() {
+                centered_text(
+                    &format!("NEW HI-SCORE! {}", self.initials.text()),
+                    WINDOW_W,
+                    HUD_H + 372.0,
+                    18.0,
+                    CYAN,
+                );
+            } else if blink(t) {
+                centered_text("NEW HI-SCORE!", WINDOW_W, HUD_H + 372.0, 18.0, CYAN);
+            }
         }
         if blink(t) {
             centered_text("PRESS R OR ENTER TO RESTART", WINDOW_W, HUD_H + 420.0, 18.0, LIGHTGRAY);

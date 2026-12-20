@@ -1,6 +1,7 @@
 //! SMASH — Breakout-Klassiker, zweites Spiel der NightArcade.
 
 use crate::audio::Sounds;
+use crate::initials::{discard_chars, Initials};
 use crate::retro::{GOLD, MAGENTA};
 use crate::retro::*;
 use crate::scores::Scores;
@@ -79,6 +80,8 @@ pub struct Breakout {
     lives: u32,
     level: u32,
     new_best: bool,
+    initials_active: bool,
+    initials: Initials,
     paused: bool,
     state: State,
     flash: f32,
@@ -105,6 +108,8 @@ impl Breakout {
             lives: START_LIVES,
             level: 1,
             new_best: false,
+            initials_active: false,
+            initials: Initials::new(),
             paused: false,
             state: State::Playing,
             flash: 0.0,
@@ -132,6 +137,13 @@ impl Breakout {
             } else {
                 return BreakoutAction::BackToMenu;
             }
+        }
+
+        // Zeichen-Queue wird von macroquad NICHT pro Frame geleert — solange
+        // das Initials-Widget nicht aktiv ist, wegwerfen. Beim Spiel tippt man
+        // WASD/AD; die Zeichen würden sich sonst ansammeln und das Widget fluten.
+        if !self.initials_active {
+            discard_chars();
         }
 
         match self.state {
@@ -184,7 +196,14 @@ impl Breakout {
                 }
             }
             State::GameOver => {
-                if is_key_pressed(KeyCode::R)
+                if self.initials_active {
+                    // Solange Initials eingegeben werden, sind die Neustart-
+                    // Tasten blockiert (Enter bestätigt jetzt).
+                    if self.initials.update(sounds) {
+                        scores.set_initials("smash", &self.initials.text());
+                        self.initials_active = false;
+                    }
+                } else if is_key_pressed(KeyCode::R)
                     || is_key_pressed(KeyCode::Space)
                     || is_key_pressed(KeyCode::Enter)
                 {
@@ -330,6 +349,11 @@ impl Breakout {
         self.lives -= 1;
         if self.lives == 0 {
             self.new_best = self.score > self.run_start_best && self.score > 0;
+            // Echter Rekord → Initials-Eingabe aktivieren (Arcade-Style)
+            self.initials_active = self.new_best;
+            if self.new_best {
+                self.initials = Initials::new();
+            }
             sounds.play(&sounds.die);
             self.shake = Shake::new(0.5, 8.0);
             burst(
@@ -496,8 +520,26 @@ impl Breakout {
 
         centered_text(&format!("SCORE {:06}", self.score), WINDOW_W, HUD_H + 300.0, 20.0, WHITE);
         centered_text(&format!("HI-SCORE {:06}", self.best), WINDOW_W, HUD_H + 330.0, 20.0, GOLD);
-        if self.new_best && blink(t) {
-            centered_text("NEW HI-SCORE!", WINDOW_W, HUD_H + 372.0, 18.0, CYAN);
+
+        if self.initials_active {
+            // Initials-Eingabe übernimmt den unteren Bereich
+            self.initials.draw(t, WINDOW_W, HUD_H + 364.0);
+            centered_text("ESC: BACK TO MENU", WINDOW_W, HUD_H + 504.0, 14.0, DIM_TEXT);
+            return;
+        }
+
+        if self.new_best {
+            if self.initials.is_done() {
+                centered_text(
+                    &format!("NEW HI-SCORE! {}", self.initials.text()),
+                    WINDOW_W,
+                    HUD_H + 372.0,
+                    18.0,
+                    CYAN,
+                );
+            } else if blink(t) {
+                centered_text("NEW HI-SCORE!", WINDOW_W, HUD_H + 372.0, 18.0, CYAN);
+            }
         }
         if blink(t) {
             centered_text("PRESS R OR ENTER TO RESTART", WINDOW_W, HUD_H + 420.0, 18.0, LIGHTGRAY);
