@@ -262,6 +262,12 @@ impl UltraNova {
         u
     }
 
+    /// True, solange Initials eingegeben werden — main.rs sperrt dann den
+    /// globalen M-Ton-Schalter, damit ein getipptes "M" nicht stummt.
+    pub fn initials_typing(&self) -> bool {
+        self.initials_active
+    }
+
     fn begin_wave(&mut self, w: u32) {
         self.wave = w;
         self.to_spawn = wave_batch(w);

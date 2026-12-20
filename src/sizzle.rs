@@ -45,6 +45,7 @@ enum TickEvent {
     Nothing,
     Ate(Cell),
     Died,
+    Won, // Feld komplett gefüllt — Sieg
 }
 
 struct Game {
@@ -146,6 +147,12 @@ impl Game {
             if self.score > self.best {
                 self.best = self.score;
             }
+            // Feld voll = Sieg. Wichtig: hier nicht mehr spawnen — es gibt
+            // keine freie Zelle mehr, spawn_food() würde in eine
+            // Endlosschleife laufen und das Spiel aufhängen.
+            if self.snake.len() >= (GRID * GRID) as usize {
+                return TickEvent::Won;
+            }
             self.spawn_food();
             TickEvent::Ate(eaten)
         } else {
@@ -184,6 +191,7 @@ pub struct Sizzle {
     shake: Shake,
     shake_off: Vec2,
     new_best: bool,
+    won: bool,
     initials_active: bool,
     initials: Initials,
     acc: f32,
@@ -198,10 +206,17 @@ impl Sizzle {
             shake: Shake::idle(),
             shake_off: vec2(0.0, 0.0),
             new_best: false,
+            won: false,
             initials_active: false,
             initials: Initials::new(),
             acc: 0.0,
         }
+    }
+
+    /// True, solange Initials eingegeben werden — main.rs sperrt dann den
+    /// globalen M-Ton-Schalter, damit ein getipptes "M" nicht stummt.
+    pub fn initials_typing(&self) -> bool {
+        self.initials_active
     }
 
     pub fn update(
@@ -266,13 +281,16 @@ impl Sizzle {
                             TickEvent::Died => {
                                 sounds.play(&sounds.die);
                                 self.shake = Shake::new(0.5, 8.0);
-                                self.new_best = self.game.score > self.game.run_start_best && self.game.score > 0;
-                                // Echter Rekord → Initials-Eingabe aktivieren (Arcade-Style)
-                                self.initials_active = self.new_best;
-                                if self.new_best {
-                                    self.initials = Initials::new();
-                                }
                                 burst(&mut self.particles, rng, cell_center(self.game.snake[0]), &DEATH_COLORS, 26, 220.0, 0.7);
+                                self.end_run();
+                                self.state = State::GameOver;
+                            }
+                            TickEvent::Won => {
+                                sounds.play(&sounds.start);
+                                self.shake = Shake::new(0.5, 8.0);
+                                burst(&mut self.particles, rng, cell_center(self.game.food), &EAT_COLORS, 26, 220.0, 0.7);
+                                self.won = true;
+                                self.end_run();
                                 self.state = State::GameOver;
                             }
                             TickEvent::Nothing => {}
@@ -300,6 +318,7 @@ impl Sizzle {
                     self.state = State::Playing;
                     self.particles.clear();
                     self.new_best = false;
+                    self.won = false;
                     self.initials_active = false;
                     self.acc = 0.0;
                     sounds.play(&sounds.start);
@@ -310,6 +329,17 @@ impl Sizzle {
         update_particles(&mut self.particles, dt);
         self.shake_off = self.shake.offset(dt, rng);
         SizzleAction::Stay
+    }
+
+    /// Run beenden (Tod oder Sieg): Rekord prüfen und bei echtem Rekord
+    /// die Initials-Eingabe aktivieren.
+    fn end_run(&mut self) {
+        self.new_best = self.game.score > self.game.run_start_best && self.game.score > 0;
+        // Echter Rekord → Initials-Eingabe aktivieren (Arcade-Style)
+        self.initials_active = self.new_best;
+        if self.new_best {
+            self.initials = Initials::new();
+        }
     }
 
     pub fn draw(&self, t: f32, sounds: &Sounds) {
@@ -429,12 +459,18 @@ impl Sizzle {
     fn draw_game_over(&self, t: f32) {
         draw_rectangle(0.0, 0.0, WINDOW_W, WINDOW_H, Color::new(0.0, 0.0, 0.0, 0.55));
 
+        let title = if self.won { "YOU WIN!" } else { "GAME OVER" };
+        let shadow = if self.won {
+            Color::new(0.10, 0.45, 0.20, 1.0)
+        } else {
+            Color::new(0.60, 0.10, 0.15, 1.0)
+        };
         let size = 44.0;
-        let tw = measure_text("GAME OVER", None, size as u16, 1.0).width;
+        let tw = measure_text(title, None, size as u16, 1.0).width;
         let x = (WINDOW_W - tw) / 2.0;
         let y = HUD_H + 250.0;
-        draw_text("GAME OVER", x + 3.0, y + 3.0, size, Color::new(0.60, 0.10, 0.15, 1.0));
-        draw_text("GAME OVER", x, y, size, WHITE);
+        draw_text(title, x + 3.0, y + 3.0, size, shadow);
+        draw_text(title, x, y, size, WHITE);
 
         centered_text(&format!("SCORE {:06}", self.game.score), WINDOW_W, HUD_H + 300.0, 20.0, WHITE);
         centered_text(&format!("HI-SCORE {:06}", self.game.best), WINDOW_W, HUD_H + 330.0, 20.0, GOLD);

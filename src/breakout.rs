@@ -122,6 +122,12 @@ impl Breakout {
         b
     }
 
+    /// True, solange Initials eingegeben werden — main.rs sperrt dann den
+    /// globalen M-Ton-Schalter, damit ein getipptes "M" nicht stummt.
+    pub fn initials_typing(&self) -> bool {
+        self.initials_active
+    }
+
     pub fn update(
         &mut self,
         dt: f32,

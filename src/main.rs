@@ -75,6 +75,17 @@ enum ActiveGame {
     UltraNova(UltraNova),
 }
 
+impl ActiveGame {
+    /// True, während im Spiel Initials getippt werden.
+    fn initials_typing(&self) -> bool {
+        match self {
+            ActiveGame::Sizzle(s) => s.initials_typing(),
+            ActiveGame::Breakout(b) => b.initials_typing(),
+            ActiveGame::UltraNova(u) => u.initials_typing(),
+        }
+    }
+}
+
 fn update_game(
     g: &mut ActiveGame,
     dt: f32,
@@ -129,8 +140,14 @@ async fn main() {
         let dt = get_frame_time().min(0.25);
         t += dt;
 
-        // Ton-Schalter gilt überall (Menü und Spiel)
-        if is_key_pressed(KeyCode::M) {
+        // Ton-Schalter gilt überall (Menü und Spiel) — außer während der
+        // Initials-Eingabe: dort ist "M" auch ein Initial-Buchstabe und darf
+        // den Ton nicht versehentlich umschalten.
+        let typing_initials = game
+            .as_ref()
+            .map(ActiveGame::initials_typing)
+            .unwrap_or(false);
+        if is_key_pressed(KeyCode::M) && !typing_initials {
             sounds.muted = !sounds.muted;
         }
 
