@@ -2,6 +2,7 @@
 
 mod audio;
 mod breakout;
+mod initials;
 mod retro;
 mod scores;
 mod sizzle;
@@ -245,7 +246,12 @@ fn draw_menu(t: f32, selected: usize, scores: &Scores) {
 
         let best = scores.get(entry.key);
         if entry.available && best > 0 {
-            let s = format!("BEST {:06}", best);
+            let initials = scores.initials(entry.key);
+            let s = if initials.is_empty() {
+                format!("BEST {:06}", best)
+            } else {
+                format!("BEST {:06} {}", best, initials)
+            };
             let sw = measure_text(&s, None, 14, 1.0).width;
             draw_text(&s, x + CARD_W - 16.0 - sw, y + 64.0, 14.0, GOLD);
         }

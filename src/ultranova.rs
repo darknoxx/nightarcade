@@ -11,6 +11,7 @@
 //! Orbit-Drohne.
 
 use crate::audio::Sounds;
+use crate::initials::{discard_chars, Initials};
 use crate::retro::{GOLD, MAGENTA};
 use crate::retro::*;
 use crate::scores::Scores;
@@ -190,6 +191,8 @@ pub struct UltraNova {
     between: f32,
     wave_flash: f32,
     new_best: bool,
+    initials_active: bool,
+    initials: Initials,
     paused: bool,
     state: State,
     particles: Vec<Particle>,
@@ -246,6 +249,8 @@ impl UltraNova {
             between: WAVE_INTERMISSION,
             wave_flash: WAVE_INTERMISSION,
             new_best: false,
+            initials_active: false,
+            initials: Initials::new(),
             paused: false,
             state: State::Playing,
             particles: vec![],
@@ -282,6 +287,14 @@ impl UltraNova {
             }
         }
 
+        // Zeichen-Queue wird von macroquad NICHT pro Frame geleert — solange
+        // das Initials-Widget nicht aktiv ist, wegwerfen. Sonst sammelten
+        // sich beim Spiel getippte Zeichen (WASD!) an und fluteten das
+        // Widget, sobald es bei einem neuen Rekord aktiv wird.
+        if !self.initials_active {
+            discard_chars();
+        }
+
         // Maus-Delta-Tracking: mit Cursor-Grab bleibt die Aim auch aktuell,
         // wenn der Zeiger vom Fenster driftet. Eigene, ans Spielfeld geklemmte
         // Zielposition führen (kein Dead-Zone beim Zurückdrehen).
@@ -315,7 +328,14 @@ impl UltraNova {
                 }
             }
             State::GameOver => {
-                if is_key_pressed(KeyCode::R)
+                if self.initials_active {
+                    // Solange Initials eingegeben werden, sind die
+                    // Neustart-Tasten blockiert (Enter bestätigt jetzt).
+                    if self.initials.update(sounds) {
+                        scores.set_initials("ultranova", &self.initials.text());
+                        self.initials_active = false;
+                    }
+                } else if is_key_pressed(KeyCode::R)
                     || is_key_pressed(KeyCode::Space)
                     || is_key_pressed(KeyCode::Enter)
                 {
@@ -742,6 +762,11 @@ impl UltraNova {
         );
         if self.lives == 0 {
             self.new_best = self.score > self.run_start_best && self.score > 0;
+            // Echter Rekord → Initials-Eingabe aktivieren (Arcade-Style)
+            self.initials_active = self.new_best;
+            if self.new_best {
+                self.initials = Initials::new();
+            }
             sounds.play(&sounds.die);
             self.shake = Shake::new(0.5, 8.0);
             self.state = State::GameOver;
@@ -1056,8 +1081,26 @@ impl UltraNova {
         centered_text(&format!("SCORE {:06}", self.score), WINDOW_W, ARENA_TOP + 300.0, 20.0, WHITE);
         centered_text(&format!("HI-SCORE {:06}", self.best), WINDOW_W, ARENA_TOP + 330.0, 20.0, GOLD);
         centered_text(&format!("WAVE {:02}", self.wave), WINDOW_W, ARENA_TOP + 360.0, 16.0, DIM_TEXT);
-        if self.new_best && blink(t) {
-            centered_text("NEW HI-SCORE!", WINDOW_W, ARENA_TOP + 396.0, 18.0, CYAN);
+
+        if self.initials_active {
+            // Initials-Eingabe übernimmt den unteren Bereich
+            self.initials.draw(t, WINDOW_W, ARENA_TOP + 388.0);
+            centered_text("ESC: BACK TO MENU", WINDOW_W, ARENA_TOP + 520.0, 14.0, DIM_TEXT);
+            return;
+        }
+
+        if self.new_best {
+            if self.initials.is_done() {
+                centered_text(
+                    &format!("NEW HI-SCORE! {}", self.initials.text()),
+                    WINDOW_W,
+                    ARENA_TOP + 396.0,
+                    18.0,
+                    CYAN,
+                );
+            } else if blink(t) {
+                centered_text("NEW HI-SCORE!", WINDOW_W, ARENA_TOP + 396.0, 18.0, CYAN);
+            }
         }
         if blink(t) {
             centered_text("PRESS R OR ENTER TO RESTART", WINDOW_W, ARENA_TOP + 440.0, 18.0, LIGHTGRAY);
