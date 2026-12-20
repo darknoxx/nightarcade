@@ -2,6 +2,7 @@
 
 use crate::audio::Sounds;
 use crate::initials::{discard_chars, Initials};
+// Explizit, nicht nur per Glob: macroquad exportiert ein gleichnamiges GOLD.
 use crate::retro::GOLD;
 use crate::retro::*;
 use crate::scores::Scores;
@@ -100,11 +101,11 @@ impl Game {
     /// angewendeten Richtung das Gegenteil wäre — sonst könnte ein schneller
     /// Doppel-Tastendruck innerhalb eines Ticks die Schlange um 180° wenden.
     fn turn(&mut self, d: Dir) {
-        let opposite = match (self.dir, d) {
+        let opposite = matches!(
+            (self.dir, d),
             (Dir::Up, Dir::Down) | (Dir::Down, Dir::Up) | (Dir::Left, Dir::Right)
-            | (Dir::Right, Dir::Left) => true,
-            _ => false,
-        };
+                | (Dir::Right, Dir::Left)
+        );
         if !opposite {
             self.pending_dir = d;
         }
@@ -364,7 +365,7 @@ impl Sizzle {
         draw_rectangle(0.0, HUD_H - 3.0, WINDOW_W, 3.0, NEON_DIM);
 
         draw_text("SCORE", 14.0, 22.0, 13.0, DIM_TEXT);
-        draw_text(&format!("{:06}", self.game.score), 14.0, 52.0, 26.0, WHITE);
+        draw_text(format!("{:06}", self.game.score), 14.0, 52.0, 26.0, WHITE);
 
         let best = format!("{:06}", self.game.best);
         let bw = measure_text(&best, None, 26, 1.0).width;

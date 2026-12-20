@@ -115,7 +115,6 @@ pub struct Sounds {
     pub start: Option<Sound>,
     pub pause: Option<Sound>,
     pub select: Option<Sound>,
-    #[allow(dead_code)]
     pub denied: Option<Sound>,
     pub shoot: Option<Sound>,
     pub explode: Option<Sound>,

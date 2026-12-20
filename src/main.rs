@@ -11,6 +11,8 @@ mod ultranova;
 use audio::Sounds;
 use breakout::{Breakout, BreakoutAction};
 use macroquad::prelude::*;
+// Explizit, nicht nur per Glob: macroquad exportiert gleichnamige Farben
+// (MAGENTA mit anderen Werten) — der explizite Import hat Vorrang.
 use retro::{GOLD, MAGENTA};
 use retro::*;
 use scores::Scores;

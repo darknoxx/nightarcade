@@ -2,6 +2,8 @@
 
 use crate::audio::Sounds;
 use crate::initials::{discard_chars, Initials};
+// Explizit, nicht nur per Glob: macroquad exportiert gleichnamige Farben
+// (MAGENTA mit anderen Werten) — der explizite Import hat Vorrang.
 use crate::retro::{GOLD, MAGENTA};
 use crate::retro::*;
 use crate::scores::Scores;
@@ -423,7 +425,7 @@ impl Breakout {
         draw_rectangle(0.0, HUD_H - 3.0, WINDOW_W, 3.0, NEON_DIM);
 
         draw_text("SCORE", 14.0, 22.0, 13.0, DIM_TEXT);
-        draw_text(&format!("{:06}", self.score), 14.0, 52.0, 26.0, WHITE);
+        draw_text(format!("{:06}", self.score), 14.0, 52.0, 26.0, WHITE);
 
         let best = format!("{:06}", self.best);
         let bw = measure_text(&best, None, 26, 1.0).width;

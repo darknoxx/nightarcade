@@ -57,22 +57,24 @@ impl Initials {
         }
 
         // Cursor: Backspace/← einen Slot zurück, → einen Slot vor
-        if is_key_pressed(KeyCode::Backspace) || is_key_pressed(KeyCode::Left) {
-            if self.pos > 0 {
-                self.pos -= 1;
-                self.letters[self.pos] = ' ';
-                sounds.play(&sounds.select);
-            }
+        if (is_key_pressed(KeyCode::Backspace) || is_key_pressed(KeyCode::Left)) && self.pos > 0 {
+            self.pos -= 1;
+            self.letters[self.pos] = ' ';
+            sounds.play(&sounds.select);
         }
         if is_key_pressed(KeyCode::Right) && self.pos < SLOTS {
             self.pos += 1;
         }
 
-        // Enter bestätigt — aber erst, wenn alle drei Slots gefüllt sind
-        if is_key_pressed(KeyCode::Enter) && self.pos == SLOTS {
-            self.done = true;
-            sounds.play(&sounds.start);
-            return true;
+        // Enter bestätigt — aber erst, wenn alle drei Slots gefüllt sind.
+        // Unvollständige Eingabe bekommt Denied-Feedback statt Stille.
+        if is_key_pressed(KeyCode::Enter) {
+            if self.pos == SLOTS {
+                self.done = true;
+                sounds.play(&sounds.start);
+                return true;
+            }
+            sounds.play(&sounds.denied);
         }
 
         false
