@@ -36,3 +36,7 @@ Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte e
 - `src/retro.rs` — gemeinsame Effekte (Palette, RNG, Partikel, Screenshake, Scanlines)
 - `src/audio.rs` — generierte Sounds
 - `src/scores.rs` — persistente Highscores
+
+## Geplante Arbeiten
+
+- **Git-Historie umstrukturieren:** Der Ultra-Nova-Commit (`254243b`) bündelt Power-ups, Sound-Feintuning und ESC/Leertaste-Steuerung in einem Commit, weil `ultranova.rs` stark verwoben ist. Geplant ist, die Historie in logische, atomare Commits zu zerlegen (Power-ups getrennt von Steuerung und Sound), damit sich jede Änderung einzeln reverten und nachvollziehen lässt.
