@@ -124,8 +124,14 @@ impl Breakout {
         sounds: &mut Sounds,
         scores: &mut Scores,
     ) -> BreakoutAction {
+        // ESC: erstes Mal pausieren, zweites Mal (oder im Game Over) beenden
         if is_key_pressed(KeyCode::Escape) {
-            return BreakoutAction::BackToMenu;
+            if self.state == State::Playing && !self.paused {
+                self.paused = true;
+                sounds.play(&sounds.pause);
+            } else {
+                return BreakoutAction::BackToMenu;
+            }
         }
 
         match self.state {
@@ -134,8 +140,16 @@ impl Breakout {
                     self.paused = !self.paused;
                     sounds.play(&sounds.pause);
                 }
+                // Leertaste setzt fort (nur wenn pausiert). Das Flag verhindert,
+                // dass derselbe Druck den Ball direkt wieder startet.
+                let mut resumed = false;
+                if is_key_pressed(KeyCode::Space) && self.paused {
+                    self.paused = false;
+                    resumed = true;
+                    sounds.play(&sounds.pause);
+                }
 
-                if !self.paused {
+                if !self.paused && !resumed {
                     // Paddle-Bewegung — is_key_down: kontinuierliche
                     // Bewegung, solange die Taste gehalten wird
                     let mut dir = 0.0f32;
@@ -465,8 +479,9 @@ impl Breakout {
         draw_text("PAUSED", x + 3.0, y + 3.0, size, Color::new(0.05, 0.40, 0.15, 1.0));
         draw_text("PAUSED", x, y, size, WHITE);
         if blink(t) {
-            centered_text("PRESS P TO CONTINUE", WINDOW_W, HUD_H + 320.0, 18.0, LIGHTGRAY);
+            centered_text("PRESS SPACE TO CONTINUE", WINDOW_W, HUD_H + 320.0, 18.0, LIGHTGRAY);
         }
+        centered_text("ESC: BACK TO MENU", WINDOW_W, HUD_H + 360.0, 14.0, DIM_TEXT);
     }
 
     fn draw_game_over(&self, t: f32) {

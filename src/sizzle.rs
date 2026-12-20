@@ -206,15 +206,27 @@ impl Sizzle {
         sounds: &mut Sounds,
         scores: &mut Scores,
     ) -> SizzleAction {
-        // ESC jederzeit zurück ins Arcade-Menü
+        // ESC: erstes Mal pausieren, zweites Mal (oder im Game Over) beenden
         if is_key_pressed(KeyCode::Escape) {
-            return SizzleAction::BackToMenu;
+            if self.state == State::Playing && !self.game.paused {
+                self.game.paused = true;
+                sounds.play(&sounds.pause);
+            } else {
+                return SizzleAction::BackToMenu;
+            }
         }
 
         match self.state {
             State::Playing => {
                 if is_key_pressed(KeyCode::P) {
                     self.game.paused = !self.game.paused;
+                    sounds.play(&sounds.pause);
+                }
+                // Leertaste setzt fort (nur wenn pausiert)
+                let mut resumed = false;
+                if is_key_pressed(KeyCode::Space) && self.game.paused {
+                    self.game.paused = false;
+                    resumed = true;
                     sounds.play(&sounds.pause);
                 }
                 if is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W) {
@@ -230,7 +242,7 @@ impl Sizzle {
                     self.game.turn(Dir::Right);
                 }
 
-                if !self.game.paused {
+                if !self.game.paused && !resumed {
                     self.acc += dt;
                     while self.acc >= self.game.tick_duration() {
                         match self.game.tick() {
@@ -384,8 +396,9 @@ impl Sizzle {
         draw_text("PAUSED", x + 3.0, y + 3.0, size, Color::new(0.05, 0.40, 0.15, 1.0));
         draw_text("PAUSED", x, y, size, WHITE);
         if blink(t) {
-            centered_text("PRESS P TO CONTINUE", WINDOW_W, HUD_H + 320.0, 18.0, LIGHTGRAY);
+            centered_text("PRESS SPACE TO CONTINUE", WINDOW_W, HUD_H + 320.0, 18.0, LIGHTGRAY);
         }
+        centered_text("ESC: BACK TO MENU", WINDOW_W, HUD_H + 360.0, 14.0, DIM_TEXT);
     }
 
     fn draw_game_over(&self, t: f32) {
