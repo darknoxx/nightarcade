@@ -6,6 +6,9 @@
 //! wird ans Fenster gefesselt (Cursor-Grab) und ausgeblendet; ein eigenes
 //! Fadenkreuz zeigt die Zielposition. Gegner (Jäger + schnellere Darter)
 //! spawnen an den Rändern und jagen dich in immer dichter werdenden Wellen.
+//! Besiegte Gegner lassen gelegentlich Power-Up-Drops fallen: Rapid Fire,
+//! Spread Shot, Piercing Shots, Schild, Extra-Leben, Zeitlupe und eine
+//! Orbit-Drohne.
 
 use crate::audio::Sounds;
 use crate::retro::{GOLD, MAGENTA};
@@ -53,6 +56,24 @@ const DASH_SPEED: f32 = 900.0;
 const DASH_TIME: f32 = 0.15;
 const DASH_COOLDOWN: f32 = 1.3;
 
+// Power-ups (Drops von besiegten Gegnern)
+const RAPID_TIME: f32 = 8.0; // Feuerintervall halbiert
+const SPREAD_TIME: f32 = 8.0; // 3-fach-Schrot
+const SPREAD_ANGLE: f32 = 0.32; // ~18° Fächerhalbierung
+const PIERCE_TIME: f32 = 6.0; // Bullets durchdringen Gegner
+const SLOW_TIME: f32 = 5.0; // Gegner in Zeitlupe
+const DRONE_TIME: f32 = 6.0; // Orbit-Drohne
+const PICKUP_LIFE: f32 = 10.0; // Drop gleitet so lange, dann weg
+const PICKUP_R: f32 = 8.0;
+const SHIELD_MAX: u32 = 2; // max. Schild-Ladungen
+const LIVES_MAX: u32 = 6;
+const DRONE_ORBIT_R: f32 = 36.0;
+const DRONE_ORBIT_SPEED: f32 = 3.0; // rad/s
+const DRONE_FIRE_INTERVAL: f32 = 0.22;
+
+// Zusätzliche Neon-Farbe für die Zeitlupe-Powerup
+const VIOLET: Color = Color::new(0.55, 0.45, 1.0, 1.0);
+
 const CHASER_COLORS: [Color; 3] = [MAGENTA, WHITE, GOLD];
 const DARTER_COLORS: [Color; 3] = [GOLD, WHITE, FOOD_COLOR];
 const DEATH_COLORS: [Color; 4] = [CYAN, WHITE, MAGENTA, NEON_DIM];
@@ -74,6 +95,55 @@ pub enum UltraNovaAction {
 struct Bullet {
     pos: Vec2,
     vel: Vec2,
+    life: f32,
+    dead: bool,
+    pierce: bool, // Piercing-Shot: Bullet verschwindet nicht beim Treffer
+}
+
+/// Power-Up-Art eines Drops
+#[derive(Clone, Copy, PartialEq)]
+enum PowerKind {
+    Rapid,  // Feuerintervall halbiert
+    Spread, // 3-fach-Schrot
+    Pierce, // Bullets durchdringen Gegner
+    Shield, // fängt einen Treffer (max. 2 Ladungen)
+    Life,   // Extra-Leben
+    Slow,   // Gegner in Zeitlupe
+    Drone,  // Orbit-Drohne schießt automatisch mit
+}
+
+impl PowerKind {
+    fn color(self) -> Color {
+        match self {
+            PowerKind::Rapid => CYAN,
+            PowerKind::Spread => GOLD,
+            PowerKind::Pierce => WHITE,
+            PowerKind::Shield => MAGENTA,
+            PowerKind::Life => NEON,
+            PowerKind::Slow => VIOLET,
+            PowerKind::Drone => FOOD_COLOR,
+        }
+    }
+
+    /// Buchstabe in der Mitte des Diamant-Drops (R=rapid, W=wide/spread,
+    /// P=pierce, S=schild, +=extra-leben, T=zeitlupe, D=drohne).
+    fn letter(self) -> &'static str {
+        match self {
+            PowerKind::Rapid => "R",
+            PowerKind::Spread => "W",
+            PowerKind::Pierce => "P",
+            PowerKind::Shield => "S",
+            PowerKind::Life => "+",
+            PowerKind::Slow => "T",
+            PowerKind::Drone => "D",
+        }
+    }
+}
+
+struct Pickup {
+    pos: Vec2,
+    vel: Vec2,
+    kind: PowerKind,
     life: f32,
     dead: bool,
 }
@@ -100,6 +170,16 @@ pub struct UltraNova {
     invincible: f32,
     bullets: Vec<Bullet>,
     enemies: Vec<Enemy>,
+    pickups: Vec<Pickup>,
+    rapid_timer: f32,
+    spread_timer: f32,
+    pierce_timer: f32,
+    slow_timer: f32,
+    drone_timer: f32,
+    drone_angle: f32,
+    drone_fire: f32,
+    shield: u32,
+    explode_sfx_timer: f32,
     score: u32,
     best: u32,
     run_start_best: u32,
@@ -122,6 +202,12 @@ fn wave_batch(w: u32) -> i32 {
     (WAVE_BATCH_BASE + WAVE_BATCH_PER_WAVE * (w - 1) as i32).min(WAVE_BATCH_MAX)
 }
 
+/// Dreht einen Vektor um `angle` Radiant (für Spread-Shot).
+fn rotate_vec(v: Vec2, angle: f32) -> Vec2 {
+    let (s, c) = angle.sin_cos();
+    vec2(v.x * c - v.y * s, v.x * s + v.y * c)
+}
+
 impl UltraNova {
     pub fn new(best: u32) -> Self {
         let (mx, my) = mouse_position();
@@ -140,6 +226,16 @@ impl UltraNova {
             invincible: 1.0,
             bullets: vec![],
             enemies: vec![],
+            pickups: vec![],
+            rapid_timer: 0.0,
+            spread_timer: 0.0,
+            pierce_timer: 0.0,
+            slow_timer: 0.0,
+            drone_timer: 0.0,
+            drone_angle: 0.0,
+            drone_fire: 0.0,
+            shield: 0,
+            explode_sfx_timer: 0.0,
             score: 0,
             best,
             run_start_best: best,
@@ -174,10 +270,16 @@ impl UltraNova {
         sounds: &mut Sounds,
         scores: &mut Scores,
     ) -> UltraNovaAction {
+        // ESC: erstes Mal pausieren, zweites Mal (oder im Game Over) beenden
         if is_key_pressed(KeyCode::Escape) {
-            set_cursor_grab(false);
-            show_mouse(true);
-            return UltraNovaAction::BackToMenu;
+            if self.state == State::Playing && !self.paused {
+                self.paused = true;
+                sounds.play(&sounds.pause);
+            } else {
+                set_cursor_grab(false);
+                show_mouse(true);
+                return UltraNovaAction::BackToMenu;
+            }
         }
 
         // Maus-Delta-Tracking: mit Cursor-Grab bleibt die Aim auch aktuell,
@@ -197,7 +299,16 @@ impl UltraNova {
                     self.paused = !self.paused;
                     sounds.play(&sounds.pause);
                 }
-                if !self.paused {
+                // Leertaste setzt fort (nur wenn pausiert). Das Flag verhindert,
+                // dass derselbe Druck im Folge-Frame noch als Dash/Ball-start
+                // durchgeht.
+                let mut resumed = false;
+                if is_key_pressed(KeyCode::Space) && self.paused {
+                    self.paused = false;
+                    resumed = true;
+                    sounds.play(&sounds.pause);
+                }
+                if !self.paused && !resumed {
                     self.step(dt, sounds);
                     // Highscore sofort persistent speichern
                     scores.submit("ultranova", self.best);
@@ -244,6 +355,14 @@ impl UltraNova {
             self.dash_cooldown = (self.dash_cooldown - dt).max(0.0);
         }
 
+        // Power-Up-Timer ticken
+        self.rapid_timer = (self.rapid_timer - dt).max(0.0);
+        self.spread_timer = (self.spread_timer - dt).max(0.0);
+        self.pierce_timer = (self.pierce_timer - dt).max(0.0);
+        self.slow_timer = (self.slow_timer - dt).max(0.0);
+        self.drone_timer = (self.drone_timer - dt).max(0.0);
+        self.explode_sfx_timer = (self.explode_sfx_timer - dt).max(0.0);
+
         // Dash auslösen (Leertaste) — Bewegungsrichtung, sonst Zielrichtung
         if is_key_pressed(KeyCode::Space) && self.dash_cooldown <= 0.0 && self.dash_timer <= 0.0 {
             self.dash_dir = if dir.length_squared() > 0.0 {
@@ -285,17 +404,38 @@ impl UltraNova {
             self.invincible -= dt;
         }
 
-        // Auto-Feuer in Bewegungsrichtung
+        // Auto-Feuer in Bewegungsrichtung — Rapid Fire halbiert das Intervall,
+        // Spread Shot feuert drei Bullets fächersförmig
         self.fire_timer -= dt;
         if self.fire_timer <= 0.0 {
-            self.fire_timer = FIRE_INTERVAL;
+            let interval = if self.rapid_timer > 0.0 {
+                FIRE_INTERVAL * 0.5
+            } else {
+                FIRE_INTERVAL
+            };
+            // Bewusst volles Intervall (KEINE Rest-Ubernahme): Nach einem
+            // kurzen Frame-Hitch bliebe der Uberschuss unter null und es
+            // feuerte im Frame danach NOCHMAL — zwei Schoesse fast
+            // gleichzeitig, hoerbar als "Stolperer" (- - --). Das volle
+            // Reset halt den Rhythmus gleichmaessig.
+            self.fire_timer = interval;
             let nose = self.player_pos + self.facing * (PLAYER_R + 2.0);
-            self.bullets.push(Bullet {
-                pos: nose,
-                vel: self.facing * BULLET_SPEED,
-                life: BULLET_LIFE,
-                dead: false,
-            });
+            let pierce = self.pierce_timer > 0.0;
+            let offsets: &[f32] = if self.spread_timer > 0.0 {
+                &[-SPREAD_ANGLE, 0.0, SPREAD_ANGLE]
+            } else {
+                &[0.0f32]
+            };
+            for &off in offsets {
+                let dir = rotate_vec(self.facing, off);
+                self.bullets.push(Bullet {
+                    pos: nose,
+                    vel: dir * BULLET_SPEED,
+                    life: BULLET_LIFE,
+                    dead: false,
+                    pierce,
+                });
+            }
             burst(
                 &mut self.particles,
                 &mut self.rng,
@@ -306,6 +446,38 @@ impl UltraNova {
                 0.12,
             );
             sounds.play(&sounds.shoot);
+        }
+
+        // Orbit-Drohne: kreist um das Schiff und feuert auf den nächsten Gegner
+        if self.drone_timer > 0.0 {
+            self.drone_angle += DRONE_ORBIT_SPEED * dt;
+            self.drone_fire -= dt;
+            if self.drone_fire <= 0.0 {
+                let dpos = self.drone_pos();
+                let target = self
+                    .enemies
+                    .iter()
+                    .filter(|e| !e.dead)
+                    .min_by(|a, b| {
+                        let da = (a.pos - dpos).length_squared();
+                        let db = (b.pos - dpos).length_squared();
+                        da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                    });
+                match target {
+                    Some(e) if (e.pos - dpos).length_squared() > 0.0001 => {
+                        let dir = (e.pos - dpos).normalize();
+                        self.bullets.push(Bullet {
+                            pos: dpos,
+                            vel: dir * BULLET_SPEED,
+                            life: BULLET_LIFE,
+                            dead: false,
+                            pierce: self.pierce_timer > 0.0,
+                        });
+                        self.drone_fire = DRONE_FIRE_INTERVAL;
+                    }
+                    _ => self.drone_fire = 0.15,
+                }
+            }
         }
 
         // Wellen-Logik
@@ -343,12 +515,13 @@ impl UltraNova {
             }
         }
 
-        // Gegner jagen den Spieler
+        // Gegner jagen den Spieler — Zeitlupe verlangsamt sie um 50 %
+        let slow = if self.slow_timer > 0.0 { 0.5 } else { 1.0 };
         for e in self.enemies.iter_mut() {
             let to = self.player_pos - e.pos;
             let len = to.length();
             if len > 0.001 {
-                e.pos += (to / len) * e.speed * dt;
+                e.pos += (to / len) * e.speed * slow * dt;
             }
         }
 
@@ -366,7 +539,9 @@ impl UltraNova {
                 let rr = BULLET_R + e.r;
                 if dx * dx + dy * dy <= rr * rr {
                     e.dead = true;
-                    b.dead = true;
+                    if !b.pierce {
+                        b.dead = true;
+                    }
                     self.score += e.points + (self.wave - 1) * 2;
                     if self.score > self.best {
                         self.best = self.score;
@@ -382,13 +557,72 @@ impl UltraNova {
                         0.35,
                     );
                     self.shake = Shake::new(0.05, 1.8);
-                    sounds.play(&sounds.explode);
-                    break;
+                    // Identische Explosionen nicht übereinanderwerfen: bei
+                    // Spread/Drohne-Multi-Kills würden mehrere gleiche
+                    // Square-Wellen fast phasengleich starten und sich
+                    // comb-filtern — der Ton "stolpert" dann. Mindestabstand
+                    // statt Überlagerung.
+                    if self.explode_sfx_timer <= 0.0 {
+                        sounds.play(&sounds.explode);
+                        self.explode_sfx_timer = 0.08;
+                    }
+                    // Power-Up-Drop: Darter lassen häufiger fallen als Jäger
+                    let drop_chance = if e.darter { 20 } else { 8 };
+                    if self.rng.below(100) < drop_chance {
+                        let kind = if self.rng.below(100) < 4 {
+                            PowerKind::Life
+                        } else {
+                            match self.rng.below(6) {
+                                0 => PowerKind::Rapid,
+                                1 => PowerKind::Spread,
+                                2 => PowerKind::Pierce,
+                                3 => PowerKind::Shield,
+                                4 => PowerKind::Slow,
+                                _ => PowerKind::Drone,
+                            }
+                        };
+                        let ang = self.rng.below(628) as f32 / 100.0;
+                        self.pickups.push(Pickup {
+                            pos: e.pos,
+                            vel: vec2(ang.cos(), ang.sin()) * 40.0,
+                            kind,
+                            life: PICKUP_LIFE,
+                            dead: false,
+                        });
+                    }
+                    if !b.pierce {
+                        break;
+                    }
                 }
             }
         }
         self.bullets.retain(|b| !b.dead);
         self.enemies.retain(|e| !e.dead);
+
+        // Power-Up-Drops: gleiten langsam, altern und werden eingesammelt
+        let mut picked: Vec<PowerKind> = vec![];
+        for p in self.pickups.iter_mut() {
+            p.pos += p.vel * dt;
+            p.vel *= (1.0 - 0.6 * dt).max(0.0);
+            p.pos.x = p.pos.x.clamp(PICKUP_R, WINDOW_W - PICKUP_R);
+            p.pos.y = p.pos.y.clamp(ARENA_TOP + PICKUP_R, WINDOW_H - PICKUP_R);
+            p.life -= dt;
+            if p.life <= 0.0 {
+                p.dead = true;
+                continue;
+            }
+            let dx = p.pos.x - self.player_pos.x;
+            let dy = p.pos.y - self.player_pos.y;
+            let rr = PICKUP_R + PLAYER_R;
+            if dx * dx + dy * dy <= rr * rr {
+                p.dead = true;
+                picked.push(p.kind);
+            }
+        }
+        self.pickups.retain(|p| !p.dead);
+        for kind in picked {
+            self.apply_power(kind, sounds);
+        }
 
         // Gegner vs. Spieler (während Invincible oder Dash unverwundbar)
         if self.invincible <= 0.0 && self.dash_timer <= 0.0 {
@@ -399,7 +633,24 @@ impl UltraNova {
                 dx * dx + dy * dy <= rr * rr
             });
             if hit {
-                self.hit_player(sounds);
+                if self.shield > 0 {
+                    // Schild fängt den Treffer statt eines Lebens
+                    self.shield -= 1;
+                    self.invincible = 0.8;
+                    self.shake = Shake::new(0.15, 3.0);
+                    burst(
+                        &mut self.particles,
+                        &mut self.rng,
+                        self.player_pos,
+                        &[MAGENTA, WHITE],
+                        14,
+                        150.0,
+                        0.4,
+                    );
+                    sounds.play(&sounds.shield);
+                } else {
+                    self.hit_player(sounds);
+                }
             }
         }
     }
@@ -447,6 +698,35 @@ impl UltraNova {
         });
     }
 
+    fn drone_pos(&self) -> Vec2 {
+        self.player_pos + vec2(self.drone_angle.cos(), self.drone_angle.sin()) * DRONE_ORBIT_R
+    }
+
+    fn apply_power(&mut self, kind: PowerKind, sounds: &Sounds) {
+        match kind {
+            PowerKind::Rapid => self.rapid_timer = RAPID_TIME,
+            PowerKind::Spread => self.spread_timer = SPREAD_TIME,
+            PowerKind::Pierce => self.pierce_timer = PIERCE_TIME,
+            PowerKind::Slow => self.slow_timer = SLOW_TIME,
+            PowerKind::Drone => {
+                self.drone_timer = DRONE_TIME;
+                self.drone_fire = 0.0;
+            }
+            PowerKind::Shield => self.shield = (self.shield + 1).min(SHIELD_MAX),
+            PowerKind::Life => self.lives = (self.lives + 1).min(LIVES_MAX),
+        }
+        burst(
+            &mut self.particles,
+            &mut self.rng,
+            self.player_pos,
+            &[kind.color()],
+            12,
+            130.0,
+            0.4,
+        );
+        sounds.play(&sounds.pickup);
+    }
+
     fn hit_player(&mut self, sounds: &Sounds) {
         self.lives -= 1;
         self.invincible = INVINCIBLE_TIME;
@@ -473,7 +753,7 @@ impl UltraNova {
     // ---------------- Zeichnen ----------------
 
     pub fn draw(&self, t: f32, sounds: &Sounds) {
-        self.draw_hud();
+        self.draw_hud(t);
         self.draw_arena(t);
 
         match self.state {
@@ -509,7 +789,7 @@ impl UltraNova {
         }
     }
 
-    fn draw_hud(&self) {
+    fn draw_hud(&self, t: f32) {
         draw_rectangle(0.0, 0.0, WINDOW_W, HUD_H, HUD_BG);
         draw_rectangle(0.0, HUD_H - 3.0, WINDOW_W, 3.0, NEON_DIM);
 
@@ -548,6 +828,52 @@ impl UltraNova {
         let bar_x = (WINDOW_W - bar_w) / 2.0;
         draw_rectangle(bar_x, 57.0, bar_w, 3.0, NEON_DIM);
         draw_rectangle(bar_x, 57.0, bar_w * readiness, 3.0, CYAN);
+
+        // Aktive Power-ups: rotierendes Diamant-Symbol + Kurzname +
+        // Restdauer-Balken (zwei Reihen links, Reserve rechts)
+        let mut chips: Vec<(Color, &'static str, f32)> = vec![];
+        if self.shield > 0 {
+            chips.push((MAGENTA, "SHIELD", 1.0));
+        }
+        if self.rapid_timer > 0.0 {
+            chips.push((CYAN, "RAPID", self.rapid_timer / RAPID_TIME));
+        }
+        if self.spread_timer > 0.0 {
+            chips.push((GOLD, "SPREAD", self.spread_timer / SPREAD_TIME));
+        }
+        if self.pierce_timer > 0.0 {
+            chips.push((WHITE, "PIERCE", self.pierce_timer / PIERCE_TIME));
+        }
+        if self.slow_timer > 0.0 {
+            chips.push((VIOLET, "SLOW", self.slow_timer / SLOW_TIME));
+        }
+        if self.drone_timer > 0.0 {
+            chips.push((FOOD_COLOR, "DRONE", self.drone_timer / DRONE_TIME));
+        }
+        let slots: [(f32, f32); 6] = [
+            (100.0, 12.0),
+            (162.0, 12.0),
+            (224.0, 12.0),
+            (100.0, 38.0),
+            (162.0, 38.0),
+            (224.0, 38.0),
+        ];
+        let reserve: [(f32, f32); 3] = [(364.0, 12.0), (426.0, 12.0), (488.0, 12.0)];
+        for (i, (color, name, fill)) in chips.iter().enumerate() {
+            let (x, y) = if i < slots.len() {
+                slots[i]
+            } else {
+                reserve[i - slots.len()]
+            };
+            draw_poly(x + 7.0, y, 4, 7.0, t * 1.8, *color);
+            draw_text(name, x + 17.0, y + 4.0, 10.0, *color);
+            let tw = measure_text(name, None, 10, 1.0).width;
+            draw_rectangle(x + 17.0, y + 7.0, tw, 2.0, NEON_DIM);
+            draw_rectangle(x + 17.0, y + 7.0, tw * fill.clamp(0.0, 1.0), 2.0, *color);
+            if *name == "SHIELD" && self.shield > 1 {
+                draw_text("x2", x + 17.0 + tw + 3.0, y + 4.0, 10.0, *color);
+            }
+        }
     }
 
     fn draw_arena(&self, t: f32) {
@@ -589,6 +915,33 @@ impl UltraNova {
             );
         }
 
+        // Power-Up-Drops: rotierender Diamant mit Buchstabe + pulsierender
+        // Ring — bewusst anders als die runden Gegner
+        for p in &self.pickups {
+            if p.life < 2.0 && !blink(t) {
+                continue;
+            }
+            let c = p.kind.color();
+            draw_circle(
+                p.pos.x + ox,
+                p.pos.y + oy,
+                PICKUP_R + 5.0,
+                Color::new(c.r, c.g, c.b, 0.12),
+            );
+            let pr = PICKUP_R + 3.0 + 2.0 * (t * 3.0).sin();
+            draw_circle_lines(
+                p.pos.x + ox,
+                p.pos.y + oy,
+                pr,
+                1.5,
+                Color::new(c.r, c.g, c.b, 0.5),
+            );
+            draw_poly(p.pos.x + ox, p.pos.y + oy, 4, PICKUP_R, t * 1.8, c);
+            let l = p.kind.letter();
+            let lw = measure_text(l, None, 11, 1.0).width;
+            draw_text(l, p.pos.x + ox - lw / 2.0, p.pos.y + oy + 4.0, 11.0, WHITE);
+        }
+
         // Spieler-Schiff (Dreieck in Bewegungsrichtung); blinkt bei Unverwundbarkeit
         let visible = self.invincible <= 0.0 || blink(t);
         if visible {
@@ -616,6 +969,39 @@ impl UltraNova {
                 3.0,
                 GOLD,
             );
+            // Schild-Ring (pulsert; zweite Ladung = zweiter Ring)
+            if self.shield > 0 {
+                let sr = PLAYER_R + 7.0 + 1.5 * (t * 5.0).sin();
+                draw_circle_lines(
+                    self.player_pos.x + ox,
+                    self.player_pos.y + oy,
+                    sr,
+                    2.0,
+                    MAGENTA,
+                );
+                if self.shield > 1 {
+                    draw_circle_lines(
+                        self.player_pos.x + ox,
+                        self.player_pos.y + oy,
+                        sr + 4.0,
+                        1.5,
+                        MAGENTA,
+                    );
+                }
+            }
+        }
+
+        // Orbit-Drohne
+        if self.drone_timer > 0.0 {
+            let d = self.drone_pos();
+            draw_circle(
+                d.x + ox,
+                d.y + oy,
+                8.0,
+                Color::new(FOOD_COLOR.r, FOOD_COLOR.g, FOOD_COLOR.b, 0.18),
+            );
+            draw_circle(d.x + ox, d.y + oy, 4.0, FOOD_COLOR);
+            draw_circle(d.x + ox, d.y + oy, 1.5, WHITE);
         }
 
         // Fadenkreuz-Retikel (Systemzeiger ist ausgeblendet)
@@ -652,8 +1038,9 @@ impl UltraNova {
         draw_text("PAUSED", x + 3.0, y + 3.0, size, Color::new(0.05, 0.40, 0.15, 1.0));
         draw_text("PAUSED", x, y, size, WHITE);
         if blink(t) {
-            centered_text("PRESS P TO CONTINUE", WINDOW_W, ARENA_TOP + 320.0, 18.0, LIGHTGRAY);
+            centered_text("PRESS SPACE TO CONTINUE", WINDOW_W, ARENA_TOP + 320.0, 18.0, LIGHTGRAY);
         }
+        centered_text("ESC: BACK TO MENU", WINDOW_W, ARENA_TOP + 360.0, 14.0, DIM_TEXT);
     }
 
     fn draw_game_over(&self, t: f32) {

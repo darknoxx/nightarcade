@@ -10,7 +10,7 @@ cargo run
 
 ## Menü
 
-Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte es mit `Enter`/`Leertaste`. `M` schaltet den Ton um. Mit `ESC` komme ich aus jedem Spiel zurück ins Menü.
+Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte es mit `Enter`/`Leertaste`. `M` schaltet den Ton um. `ESC` pausiert das Spiel; ein zweiter `ESC`-Druck beendet es und brings mich zurück ins Menü.
 
 ## Spiele
 
@@ -18,7 +18,7 @@ Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte e
 | --- | --- |
 | **Sizzle** | Der Snake-Klassiker: Neon-Schlange auf 20×20-Feld, wird schneller mit jedem Futterstück, Highscore bleibt über Runden hinweg erhalten. Steuerung: Pfeiltasten/WASD, `P` Pause, `R`/`Enter`/`Leertaste` Neustart. |
 | **Smash** | Der Breakout-Klassiker: 10×6 Neon-Steine, 3 Leben, Ball wird mit jeder Level schneller. Stein-Treffer = Partikel-Burst + Screenshake, Reflektionswinkel hängt von der Trefferposition auf dem Paddle ab. Steuerung: Pfeiltasten/`A`/`D` Paddle, `Leertaste` Ball abschießen, `P` Pause, `R`/`Enter` Neustart. |
-| **Ultra-Nova** | Twin-Stick Shoot-Em-Up: Neon-Schiff wird mit WASD/Pfeilen bewegt (8-Wege), die Maus ist das Zielretikel — Auto-Feuer schießt auf den Cursor. `Leertaste` dash't in Bewegungsrichtung (kurze Unverwundbarkeit, Cooldown). Jäger + schnellere Darter spawnen in immer dichter werdenden Wellen an den Rändern und jagen dich. 3 Leben mit Unverwundbarkeit nach Treffer. Steuerung: WASD/Pfeile + Maus + `Leertaste` Dash, `P` Pause, `R`/`Enter` Neustart. |
+| **Ultra-Nova** | Twin-Stick Shoot-Em-Up: Neon-Schiff wird mit WASD/Pfeilen bewegt (8-Wege), die Maus ist das Zielretikel — Auto-Feuer schießt auf den Cursor. `Leertaste` dash't in Bewegungsrichtung (kurze Unverwundbarkeit, Cooldown). Jäger + schnellere Darter spawnen in immer dichter werdenden Wellen an den Rändern und jagen dich. Besiegte Gegner lassen gelegentlich Power-Up-Drops fallen: **Rapid Fire**, **Spread Shot**, **Piercing Shots**, **Schild**, **Extra-Leben**, **Zeitlupe** und **Orbit-Drohne** (aktive Effekte als Timer-Icons oben links). 3 Leben mit Unverwundbarkeit nach Treffer. Steuerung: WASD/Pfeile + Maus + `Leertaste` Dash, `P` Pause, `R`/`Enter` Neustart. |
 
 ## Features
 
