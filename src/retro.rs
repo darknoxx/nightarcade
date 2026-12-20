@@ -36,13 +36,16 @@ pub fn lerp_color(a: Color, b: Color, t: f32) -> Color {
 
 // ---------------- RNG (xorshift64, keine Extra-Dependency) ----------------
 
-pub struct Rng(pub u64);
+pub struct Rng(u64);
 
 impl Rng {
     pub fn new() -> Self {
+        // unwrap_or_default statt unwrap: eine Systemuhr vor 1970 darf das
+        // Spiel nicht zum Crashen bringen. Das |1 hält den Seed ≠ 0
+        // (xorshift64 liefert ab Seed 0 nur Nullen).
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .unwrap()
+            .unwrap_or_default()
             .as_nanos() as u64;
         Rng(nanos | 1)
     }
@@ -56,7 +59,9 @@ impl Rng {
         x
     }
 
+    /// Zufälliger Wert in `0..n` — `n` muss größer als 0 sein.
     pub fn below(&mut self, n: i32) -> i32 {
+        debug_assert!(n > 0, "Rng::below erwartet n > 0");
         (self.next_u64() % n as u64) as i32
     }
 }
