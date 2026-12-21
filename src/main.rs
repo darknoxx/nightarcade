@@ -88,6 +88,49 @@ impl ActiveGame {
     }
 }
 
+// ---------------- Screen-Übergang (CRT) ----------------
+
+/// Was als nächstes Screen zeigen soll, sobald die CRT-Überblendung
+/// ihre halbe Zeit erreicht hat.
+enum Pending {
+    ToMenu,
+    ToGame(GameId),
+}
+
+/// CRT-Off/On-Übergang zwischen Menü und Spiel. `t` läuft von 0 bis
+/// `duration`; zur halben Zeit (`half`) wird der eigentliche Screen getauscht
+/// — dann ist das Bild vollständig kollabiert (schwarz) und der Wechsel
+/// bleibt unsichtbar.
+struct Transition {
+    pending: Pending,
+    t: f32,
+    half: f32,
+    duration: f32,
+    switched: bool,
+}
+
+impl Transition {
+    fn new(pending: Pending) -> Self {
+        let duration = 0.5;
+        Transition {
+            pending,
+            t: 0.0,
+            half: duration / 2.0,
+            duration,
+            switched: false,
+        }
+    }
+
+    /// Kollaps-Faktor für `draw_crt`: 0 = voll sichtbar, 1 = kollabiert.
+    fn collapse(&self) -> f32 {
+        if self.t < self.half {
+            self.t / self.half
+        } else {
+            1.0 - (self.t - self.half) / self.half
+        }
+    }
+}
+
 fn update_game(
     g: &mut ActiveGame,
     dt: f32,
@@ -137,6 +180,7 @@ async fn main() {
     let mut selected: usize = 0;
     let mut t: f32 = 0.0;
     let mut sky = NightSky::new();
+    let mut transition: Option<Transition> = None;
 
     loop {
         let dt = get_frame_time().min(0.25);
@@ -153,38 +197,63 @@ async fn main() {
             sounds.muted = !sounds.muted;
         }
 
-        if let Some(g) = game.as_mut() {
-            if update_game(g, dt, &mut rng, &mut sounds, &mut scores) {
-                game = None;
-                selected = 0;
+        // Screen-Wechsel nur ohne aktive CRT-Transition verarbeiten — sonst
+        // würde ein erneuter Enter/BackToMenu den Übergang doppelt auslösen.
+        let mut request: Option<Pending> = None;
+        if transition.is_none() {
+            if let Some(g) = game.as_mut() {
+                if update_game(g, dt, &mut rng, &mut sounds, &mut scores) {
+                    request = Some(Pending::ToMenu);
+                }
+            } else {
+                sky.update(dt);
+                // Menü-Navigation
+                if is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W) {
+                    selected = (selected + GAMES.len() - 1) % GAMES.len();
+                    sounds.play(&sounds.select);
+                }
+                if is_key_pressed(KeyCode::Down) || is_key_pressed(KeyCode::S) {
+                    selected = (selected + 1) % GAMES.len();
+                    sounds.play(&sounds.select);
+                }
+                if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
+                    let entry = &GAMES[selected];
+                    sounds.play(&sounds.start);
+                    request = Some(Pending::ToGame(entry.id));
+                }
             }
-        } else {
-            sky.update(dt);
-            // Menü-Navigation
-            if is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W) {
-                selected = (selected + GAMES.len() - 1) % GAMES.len();
-                sounds.play(&sounds.select);
-            }
-            if is_key_pressed(KeyCode::Down) || is_key_pressed(KeyCode::S) {
-                selected = (selected + 1) % GAMES.len();
-                sounds.play(&sounds.select);
-            }
-            if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
-                let entry = &GAMES[selected];
-                match entry.id {
-                    GameId::Sizzle => {
-                        game = Some(ActiveGame::Sizzle(Sizzle::new(scores.get(entry.key))));
-                        sounds.play(&sounds.start);
+        }
+        if let Some(req) = request {
+            transition = Some(Transition::new(req));
+        }
+
+        // Transition fortschreiben; zur Mitte (Bild schwarz) den Screen tauschen.
+        if let Some(tr) = transition.as_mut() {
+            tr.t += dt;
+            if !tr.switched && tr.t >= tr.half {
+                match tr.pending {
+                    Pending::ToMenu => {
+                        game = None;
+                        selected = 0;
                     }
-                    GameId::Smash => {
-                        game = Some(ActiveGame::Breakout(Breakout::new(scores.get(entry.key))));
-                        sounds.play(&sounds.start);
-                    }
-                    GameId::UltraNova => {
-                        game = Some(ActiveGame::UltraNova(UltraNova::new(scores.get(entry.key))));
-                        sounds.play(&sounds.start);
+                    Pending::ToGame(id) => {
+                        let key = GAMES
+                            .iter()
+                            .find(|e| e.id == id)
+                            .map(|e| e.key)
+                            .unwrap_or("");
+                        let best = scores.get(key);
+                        game = Some(match id {
+                            GameId::Sizzle => ActiveGame::Sizzle(Sizzle::new(best)),
+                            GameId::Smash => ActiveGame::Breakout(Breakout::new(best)),
+                            GameId::UltraNova => ActiveGame::UltraNova(UltraNova::new(best)),
+                        });
                     }
                 }
+                tr.switched = true;
+            }
+            if tr.t >= tr.duration {
+                transition = None;
             }
         }
 
@@ -200,6 +269,10 @@ async fn main() {
                     draw_text(s, WINDOW_W - 12.0 - w, WINDOW_H - 20.0, 14.0, FOOD_COLOR);
                 }
             }
+        }
+        // CRT-Überblendung obendrauf, während ein Übergang läuft
+        if let Some(tr) = transition.as_ref() {
+            draw_crt(tr.collapse());
         }
         draw_scanlines();
         next_frame().await;

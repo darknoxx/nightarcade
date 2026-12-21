@@ -177,6 +177,42 @@ pub fn draw_scanlines() {
     }
 }
 
+/// CRT-Off/On-Überblendung: Schwarze Balken schließen sich zur Mitte
+/// (`collapse` 0→1) und öffnen wieder (1→0). In der Mitte bleibt ein heller
+/// "Punkt" — der klassische Blick, wenn ein Röhrenfernseher aus-/angeht.
+///
+/// `collapse` = 0 bedeutet voll sichtbar (kein Balken), 1 = vollständig
+/// kollabiert (nur die Mitte). Die Balken verdecken das Darunterliegende,
+/// sodaß der sichtbare Streifen in der Mitte wie ein vertikal
+/// kollabierendes Bild wirkt.
+pub fn draw_crt(collapse: f32) {
+    let c = collapse.clamp(0.0, 1.0);
+    let half = WINDOW_H / 2.0;
+    let bar = c * half;
+    let black = Color::new(0.0, 0.0, 0.0, 1.0);
+    // Oberer und untere Balken, schließen sich zur Mitte
+    draw_rectangle(0.0, 0.0, WINDOW_W, bar, black);
+    draw_rectangle(0.0, WINDOW_H - bar, WINDOW_W, bar, black);
+    if c > 0.02 {
+        // Heller "Punkt" in der Mitte: Glow-Band + helle Kernlinie
+        let line_h = 2.0 + c * 5.0;
+        draw_rectangle(
+            0.0,
+            half - line_h,
+            WINDOW_W,
+            line_h * 2.0,
+            Color::new(0.45, 0.75, 1.0, c * 0.25),
+        );
+        draw_rectangle(
+            0.0,
+            half - line_h / 2.0,
+            WINDOW_W,
+            line_h,
+            Color::new(0.85, 0.95, 1.0, c),
+        );
+    }
+}
+
 // ---------------- Nachthimmel (Menü-Hintergrund) ----------------
 
 struct SkyStar {
