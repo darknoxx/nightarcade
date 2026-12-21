@@ -222,10 +222,22 @@ async fn main() {
                     selected = (selected + 1) % GAMES.len();
                     sounds.play(&sounds.select);
                 }
-                // Lautstärke im Menü anpassen (- = runter, +/Equal = rauf),
-                // sofort persistieren und kurz anzeigen.
-                if is_key_pressed(KeyCode::Minus) || is_key_pressed(KeyCode::Equal) {
-                    let up = is_key_pressed(KeyCode::Equal);
+                // Lautstärke im Menü anpassen. Die physische Taste ist
+                // layout-abhängig: US hat `=` (Equal), deutsches QWERTZ das `+`
+                // rechts von `ü` (Keysym 43, das miniquad nicht als KeyCode
+                // mappt). Deshalb zusätzlich Numpad (KpAdd/KpSubtract) und die
+                // layout-aware Zeichen-Queue abfragen. Die Queue wird hier
+                // geleert, damit sie sich im Menü nicht ansammelt.
+                let mut up = is_key_pressed(KeyCode::Equal) || is_key_pressed(KeyCode::KpAdd);
+                let mut down = is_key_pressed(KeyCode::Minus) || is_key_pressed(KeyCode::KpSubtract);
+                while let Some(c) = get_char_pressed() {
+                    match c {
+                        '+' => up = true,
+                        '-' => down = true,
+                        _ => {}
+                    }
+                }
+                if up || down {
                     let step = 0.05;
                     settings.volume = if up {
                         (settings.volume + step).min(1.0)
