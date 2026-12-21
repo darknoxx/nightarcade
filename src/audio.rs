@@ -4,7 +4,6 @@
 use macroquad::audio::{load_sound_from_bytes, play_sound, PlaySoundParams, Sound};
 
 const SAMPLE_RATE: u32 = 22050;
-const MASTER_VOLUME: f32 = 0.25;
 
 /// Erzeugt einen Square-Wave-Ton mit Attack/Release-Hüllkurve.
 fn tone(freq: impl Fn(f32) -> f32, duration: f32, amp: f32) -> Vec<f32> {
@@ -123,6 +122,8 @@ pub struct Sounds {
     pub pickup: Option<Sound>,
     pub shield: Option<Sound>,
     pub muted: bool,
+    /// Lautstärke 0.0..=1.0 — wird von main.rs aus den Settings gesetzt.
+    pub volume: f32,
 }
 
 impl Sounds {
@@ -141,6 +142,7 @@ impl Sounds {
             pickup: load_sound_from_bytes(&to_wav(&pickup_samples())).await.ok(),
             shield: load_sound_from_bytes(&to_wav(&shield_samples())).await.ok(),
             muted: false,
+            volume: 0.25, // Default; main.rs überschreibt aus den Settings
         };
         if s.eat.is_none() {
             eprintln!("Warnung: Sound konnte nicht geladen werden — Spiel läuft ohne Ton.");
@@ -153,7 +155,7 @@ impl Sounds {
             return;
         }
         if let Some(s) = sound {
-            play_sound(s, PlaySoundParams { looped: false, volume: MASTER_VOLUME });
+            play_sound(s, PlaySoundParams { looped: false, volume: self.volume });
         }
     }
 }

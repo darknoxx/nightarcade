@@ -10,7 +10,7 @@ cargo run
 
 ## Menü
 
-Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte es mit `Enter`/`Leertaste`. `M` schaltet den Ton um. `ESC` pausiert das Spiel; ein zweiter `ESC`-Druck beendet es und brings mich zurück ins Menü.
+Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte es mit `Enter`/`Leertaste`. `M` schaltet den Ton um; `-`/`+` passen die Lautstärke an (wird in `settings.txt` gespeichert). `ESC` pausiert das Spiel; ein zweiter `ESC`-Druck beendet es und brings mich zurück ins Menü.
 
 ## Spiele
 
@@ -27,6 +27,7 @@ Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte e
 - **Sounds:** Square-Wellen-Chiptune-Effekte werden zur Laufzeit als WAV generiert (Fressen, Tod, Start, Pause, Menü-Navigation)
 - **Persistent Highscores:** werden in `scores.txt` im Startverzeichnis gespeichert (sobald ein Rekord fällt), bleiben also über Neustarts hinweg erhalten. Die Datei ist leicht von Hand editierbar (`name=punktzahl[,INITIALS]`, Initials optional — alte Zeilen bleiben gültig) und liegt in der `.gitignore`.
 - **High-Score-Initials:** Fällt in einem Spiel ein neuer Rekord, erscheint nach Game Over eine 3-Buchstaben-Eingabe (Tippen, `Backspace`/`←` korrigieren, `Enter` speichern, `ESC` überspringt). Die Initials werden neben dem Rekord im Menü angezeigt (`BEST 001234 ABC`).
+- **Persistent Settings:** Die Lautstärke wird in `settings.txt` gespeichert — gleiche Robustheit wie `scores.txt` (fehlende/kaputte Datei fällt auf Defaults zurück), manuell editierbar.
 
 ## Struktur
 

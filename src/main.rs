@@ -5,6 +5,7 @@ mod breakout;
 mod initials;
 mod retro;
 mod scores;
+mod settings;
 mod sizzle;
 mod ultranova;
 
@@ -16,6 +17,7 @@ use macroquad::prelude::*;
 use retro::{GOLD, MAGENTA};
 use retro::*;
 use scores::Scores;
+use settings::Settings;
 use sizzle::{Sizzle, SizzleAction};
 use ultranova::{UltraNova, UltraNovaAction};
 
@@ -174,7 +176,10 @@ fn window_conf() -> Conf {
 async fn main() {
     let mut sounds = Sounds::load().await;
     let mut scores = Scores::load();
+    let mut settings = Settings::load();
+    sounds.volume = settings.volume;
     let mut rng = Rng::new();
+    let mut volume_display: f32 = 0.0; // > 0: Volume-Anzeige kurz zeigen
 
     let mut game: Option<ActiveGame> = None;
     let mut selected: usize = 0;
@@ -185,6 +190,7 @@ async fn main() {
     loop {
         let dt = get_frame_time().min(0.25);
         t += dt;
+        volume_display = (volume_display - dt).max(0.0);
 
         // Ton-Schalter gilt überall (Menü und Spiel) — außer während der
         // Initials-Eingabe: dort ist "M" auch ein Initial-Buchstabe und darf
@@ -215,6 +221,20 @@ async fn main() {
                 if is_key_pressed(KeyCode::Down) || is_key_pressed(KeyCode::S) {
                     selected = (selected + 1) % GAMES.len();
                     sounds.play(&sounds.select);
+                }
+                // Lautstärke im Menü anpassen (- = runter, +/Equal = rauf),
+                // sofort persistieren und kurz anzeigen.
+                if is_key_pressed(KeyCode::Minus) || is_key_pressed(KeyCode::Equal) {
+                    let up = is_key_pressed(KeyCode::Equal);
+                    let step = 0.05;
+                    settings.volume = if up {
+                        (settings.volume + step).min(1.0)
+                    } else {
+                        (settings.volume - step).max(0.0)
+                    };
+                    settings.save();
+                    sounds.volume = settings.volume;
+                    volume_display = 1.5;
                 }
                 if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
                     let entry = &GAMES[selected];
@@ -268,6 +288,9 @@ async fn main() {
                     let w = measure_text(s, None, 14, 1.0).width;
                     draw_text(s, WINDOW_W - 12.0 - w, WINDOW_H - 20.0, 14.0, FOOD_COLOR);
                 }
+                if volume_display > 0.0 {
+                    draw_volume_indicator(settings.volume);
+                }
             }
         }
         // CRT-Überblendung obendrauf, während ein Übergang läuft
@@ -280,6 +303,18 @@ async fn main() {
 }
 
 // ---------------- Menü-Zeichnung ----------------
+
+/// Kurze Volume-Anzeige (Label + Balken), solange die Volume-Anzeige aktiv ist.
+fn draw_volume_indicator(volume: f32) {
+    let pct = (volume * 100.0).round() as u32;
+    let label = format!("VOLUME {:>3}%", pct);
+    let lx = 14.0;
+    let ly = WINDOW_H - 26.0;
+    draw_text(&label, lx, ly, 14.0, CYAN);
+    let lw = measure_text(&label, None, 14, 1.0).width;
+    draw_rectangle(lx, ly + 5.0, lw, 3.0, NEON_DIM);
+    draw_rectangle(lx, ly + 5.0, lw * volume, 3.0, CYAN);
+}
 
 fn draw_menu(t: f32, selected: usize, scores: &Scores) {
     // Titel: NIGHT / ARCADE in Neonfarben
@@ -352,7 +387,7 @@ fn draw_menu(t: f32, selected: usize, scores: &Scores) {
     if blink(t) {
         centered_text("PRESS ENTER TO PLAY", WINDOW_W, 580.0, 18.0, GOLD);
     }
-    let hint = "UP/DOWN SELECT - M SOUND";
+    let hint = "UP/DOWN SELECT - M SOUND - +/- VOLUME";
     let hw = measure_text(hint, None, 14, 1.0).width;
     draw_text(hint, (WINDOW_W - hw) / 2.0, 628.0, 14.0, DIM_TEXT);
     centered_text("(C) 2026 NIGHTARCADE", WINDOW_W, 678.0, 12.0, Color::new(0.25, 0.28, 0.35, 1.0));
