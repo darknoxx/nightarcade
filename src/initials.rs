@@ -28,14 +28,25 @@ pub struct Initials {
     letters: [char; SLOTS],
     pos: usize, // Slot, der gerade bearbeitet wird (0..=SLOTS)
     done: bool,
+    // Tasten, die beim Erscheinen des Fensters bereits gedrückt waren.
+    // Siehe `update`: deren Wiederholungs-Events dürfen nicht ins Feld.
+    held_at_start: Vec<KeyCode>,
+    settled: bool,
 }
 
 impl Initials {
     pub fn new() -> Self {
+        // Merkelt sich die beim Aktivieren gedrückten Tasten. Beim Tod wird
+        // oft noch eine Bewegungstaste gehalten (z.B. 'A' nach links); deren
+        // Key-Repeat-Events würden sonst als Buchstaben ins Feld tropfen.
+        let held = get_keys_down();
+        let settled = held.is_empty();
         Initials {
             letters: [' '; SLOTS],
             pos: 0,
             done: false,
+            held_at_start: held.into_iter().collect(),
+            settled,
         }
     }
 
@@ -43,6 +54,20 @@ impl Initials {
     /// im Frame zurück, in dem die Initials mit Enter bestätigt wurden.
     pub fn update(&mut self, sounds: &Sounds) -> bool {
         if self.done {
+            return false;
+        }
+
+        // Eingabe erst annehmen, wenn keine der beim Erscheinen gehaltenen
+        // Tasten mehr gedrückt wird. macroquad schiebt JEDES Zeichen in die
+        // Queue — auch Wiederholungen (Key-Repeat) einer gedrückt gehaltenen
+        // Taste. Hält der Spieler noch eine Bewegungstaste zum Todeszeitpunkt,
+        // fluten deren Repeat-Events sonst das Feld. Solange eine solche
+        // Taste gedrückt ist: Queue verwerfen und Eingabe ignorieren.
+        if !self.settled {
+            discard_chars();
+            if self.held_at_start.iter().all(|&k| !is_key_down(k)) {
+                self.settled = true;
+            }
             return false;
         }
 
