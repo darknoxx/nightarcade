@@ -1,6 +1,7 @@
 //! SMASH — Breakout-Klassiker, zweites Spiel der NightArcade.
 
 use crate::audio::Sounds;
+use crate::combo::{draw_combo_hud, Combo};
 use crate::initials::{discard_chars, Initials};
 // Explizit, nicht nur per Glob: macroquad exportiert gleichnamige Farben
 // (MAGENTA mit anderen Werten) — der explizite Import hat Vorrang.
@@ -91,6 +92,7 @@ pub struct Breakout {
     shake: Shake,
     shake_off: Vec2,
     rng: Rng,
+    combo: Combo,
 }
 
 impl Breakout {
@@ -119,6 +121,8 @@ impl Breakout {
             shake: Shake::idle(),
             shake_off: vec2(0.0, 0.0),
             rng: Rng::new(),
+            // Breakout-Ball rollt schnell — kompaktes Combo-Fenster.
+            combo: Combo::new(2.0),
         };
         b.ball.pos = vec2(b.paddle_x, PADDLE_Y - BALL_R - 1.0);
         b
@@ -170,6 +174,8 @@ impl Breakout {
                 }
 
                 if !self.paused && !resumed {
+                    // Combo-Uhr zählt nur bei laufendem Spiel herunter.
+                    self.combo.update(dt);
                     // Paddle-Bewegung — is_key_down: kontinuierliche
                     // Bewegung, solange die Taste gehalten wird
                     let mut dir = 0.0f32;
@@ -312,7 +318,9 @@ impl Breakout {
                 }
 
                 self.bricks[idx] = false;
-                self.score += BRICK_POINTS;
+                // Jeder Ziegel gibt BRICK_POINTS × Combo-Multiplikator.
+                self.combo.hit();
+                self.score += BRICK_POINTS * self.combo.multiplier();
                 if self.score > self.best {
                     self.best = self.score;
                 }
@@ -354,6 +362,8 @@ impl Breakout {
     }
 
     fn lose_life(&mut self, sounds: &Sounds) {
+        // Ball verloren -> Combo-Kette verfällt (Failure-Reset).
+        self.combo.reset();
         self.lives -= 1;
         if self.lives == 0 {
             self.new_best = self.score > self.run_start_best && self.score > 0;
@@ -444,6 +454,7 @@ impl Breakout {
                 draw_circle(start_x + i as f32 * gap, 46.0, 5.0, NEON);
             }
         }
+        draw_combo_hud(&self.combo);
     }
 
     fn draw_board(&self) {

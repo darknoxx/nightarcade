@@ -2,6 +2,7 @@
 
 mod audio;
 mod breakout;
+mod combo;
 mod initials;
 mod retro;
 mod scores;

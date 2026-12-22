@@ -1,6 +1,7 @@
 //! SIZZLE — der Snake-Klassiker, erstes Spiel der NightArcade.
 
 use crate::audio::Sounds;
+use crate::combo::{draw_combo_hud, Combo};
 use crate::initials::{discard_chars, Initials};
 // Explizit, nicht nur per Glob: macroquad exportiert ein gleichnamiges GOLD.
 use crate::retro::GOLD;
@@ -60,6 +61,7 @@ struct Game {
     dead: bool,
     paused: bool,
     rng: Rng,
+    combo: Combo,
 }
 
 impl Game {
@@ -79,6 +81,8 @@ impl Game {
             dead: false,
             paused: false,
             rng: Rng::new(),
+            // Snake ist methodischer — etwas größeres Fenster als die anderen Spiele.
+            combo: Combo::new(3.0),
         };
         g.spawn_food();
         g
@@ -144,7 +148,10 @@ impl Game {
         self.snake.insert(0, head);
         if head == self.food {
             let eaten = self.food;
-            self.score += 1;
+            // Futter gibt 1 Punkt × Combo-Multiplikator; die Kette verlängert
+            // sich mit jedem Fressen innerhalb des Fensters.
+            self.combo.hit();
+            self.score += self.combo.multiplier();
             if self.score > self.best {
                 self.best = self.score;
             }
@@ -271,6 +278,8 @@ impl Sizzle {
                 }
 
                 if !self.game.paused && !resumed {
+                    // Combo-Uhr zählt nur bei laufendem Spiel herunter (nicht pausiert).
+                    self.game.combo.update(dt);
                     self.acc += dt;
                     while self.acc >= self.game.tick_duration() {
                         match self.game.tick() {
@@ -372,6 +381,9 @@ impl Sizzle {
         let lw = measure_text("HI-SCORE", None, 13, 1.0).width;
         draw_text("HI-SCORE", WINDOW_W - 14.0 - lw, 22.0, 13.0, DIM_TEXT);
         draw_text(&best, WINDOW_W - 14.0 - bw, 52.0, 26.0, GOLD);
+
+        // Combo-Anzeige unter dem SCORE-Wert
+        draw_combo_hud(&self.game.combo);
     }
 
     fn draw_board(&self, t: f32) {

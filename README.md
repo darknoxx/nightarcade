@@ -28,6 +28,7 @@ Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte e
 - **Persistent Highscores:** werden in `scores.txt` im Startverzeichnis gespeichert (sobald ein Rekord fällt), bleiben also über Neustarts hinweg erhalten. Die Datei ist leicht von Hand editierbar (`name=punktzahl[,INITIALS]`, Initials optional — alte Zeilen bleiben gültig) und liegt in der `.gitignore`.
 - **High-Score-Initials:** Fällt in einem Spiel ein neuer Rekord, erscheint nach Game Over eine 3-Buchstaben-Eingabe (Tippen, `Backspace`/`←` korrigieren, `Enter` speichern, `ESC` überspringt). Die Initials werden neben dem Rekord im Menü angezeigt (`BEST 001234 ABC`).
 - **Persistent Settings:** Die Lautstärke wird in `settings.txt` gespeichert — gleiche Robustheit wie `scores.txt` (fehlende/kaputte Datei fällt auf Defaults zurück), manuell editierbar.
+- **Combo-/Multiplier-System:** Schnelle Treffer in Folge (Fressen, Ziegel, Kills) erhöhen den Multiplikator (bis x5) und vervielfachen die Punkte. Ein Zeitfenster muss eingehalten werden, sonst verfällt die Kette; bei Ballverlust (Smash) oder Treffer (Ultra-Nova) wird sie zurückgesetzt. Die Anzeige sitzt in der HUD unter dem SCORE.
 
 ## Struktur
 
@@ -39,6 +40,8 @@ Im Arcade-Menü wähle ich das Spiel mit `↑`/`↓` (oder `W`/`S`) und starte e
 - `src/initials.rs` — wiederverwendbares 3-Buchstaben-Widget für Highscore-Initials
 - `src/audio.rs` — generierte Sounds
 - `src/scores.rs` — persistente Highscores
+- `src/settings.rs` — persistente Einstellungen (Lautstärke)
+- `src/combo.rs` — Combo-/Multiplier-System (Zeitfenster, Stufen, HUD-Anzeige)
 
 ## Geplante Arbeiten
 

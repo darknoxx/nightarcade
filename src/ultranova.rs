@@ -11,6 +11,7 @@
 //! Orbit-Drohne.
 
 use crate::audio::Sounds;
+use crate::combo::{draw_combo_hud, Combo};
 use crate::initials::{discard_chars, Initials};
 // Explizit, nicht nur per Glob: macroquad exportiert gleichnamige Farben
 // (MAGENTA mit anderen Werten) — der explizite Import hat Vorrang.
@@ -201,6 +202,7 @@ pub struct UltraNova {
     shake: Shake,
     shake_off: Vec2,
     rng: Rng,
+    combo: Combo,
 }
 
 fn wave_batch(w: u32) -> i32 {
@@ -259,6 +261,8 @@ impl UltraNova {
             shake: Shake::idle(),
             shake_off: vec2(0.0, 0.0),
             rng: Rng::new(),
+            // Kontinuierliches Feuer — mittleres Combo-Fenster.
+            combo: Combo::new(2.5),
         };
         u.begin_wave(1);
         u
@@ -330,6 +334,8 @@ impl UltraNova {
                     sounds.play(&sounds.pause);
                 }
                 if !self.paused && !resumed {
+                    // Combo-Uhr zählt nur bei laufendem Spiel herunter.
+                    self.combo.update(dt);
                     self.step(dt, sounds);
                     // Highscore sofort persistent speichern
                     scores.submit("ultranova", self.best);
@@ -570,7 +576,9 @@ impl UltraNova {
                     if !b.pierce {
                         b.dead = true;
                     }
-                    self.score += e.points + (self.wave - 1) * 2;
+                    // Kill gibt (Punkte + Wellen-Bonus) × Combo-Multiplikator.
+                    self.combo.hit();
+                    self.score += (e.points + (self.wave - 1) * 2) * self.combo.multiplier();
                     if self.score > self.best {
                         self.best = self.score;
                     }
@@ -756,6 +764,8 @@ impl UltraNova {
     }
 
     fn hit_player(&mut self, sounds: &Sounds) {
+        // Treffer erlitten -> Combo-Kette verfällt (Failure-Reset).
+        self.combo.reset();
         self.lives -= 1;
         self.invincible = INVINCIBLE_TIME;
         self.shake = Shake::new(0.3, 6.0);
@@ -907,6 +917,7 @@ impl UltraNova {
                 draw_text("x2", x + 17.0 + tw + 3.0, y + 4.0, 10.0, *color);
             }
         }
+        draw_combo_hud(&self.combo);
     }
 
     fn draw_arena(&self, t: f32) {
